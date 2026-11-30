@@ -134,18 +134,24 @@ That is the only setup call. From then on the package sends its events to Metica
 
 **Custom domain (dedicated clusters).** If your Metica setup runs on a dedicated cluster under your own domain, set the same domain you give the Metica SDK: `new ABAssignmentOptions(MeticaAppId, MeticaApiKey) { CustomDomain = "metica.example.com" }`. Leave it unset otherwise. An invalid value makes `Initialize` throw an `ArgumentException`. Accepted values are in the [package README](Packages/com.abassignment.unity/README.md#custom-domain-dedicated-clusters).
 
-**Which user id to give Metica and MAX.** The package must know every user id you give the Metica SDK or MAX: it is either `ABAssignment.UserId` or an id you report with `ABAssignment.ReportCustomId`.
-All data is joined on this id, so ad revenue under an id the package does not know cannot be matched to the player's group.
+**Which user id to give Metica and MAX.** Give both the Metica SDK and MAX `ABAssignment.UserId`, a random id the package creates once per install.
+Ad revenue is matched to the player's group on this id.
+[Section 3.3](#33-ads-start) passes it to `MeticaInitConfig` on the Metica route and to `MaxSdk.SetUserId` on your own MAX route.
+If your game has its own player id (a login or backend id), still give the SDKs `ABAssignment.UserId`, and report your id with `ABAssignment.ReportCustomId` as a link (see [Link your own player id](#link-your-own-player-id)).
 With [client-managed assignment](#client-managed-assignment) you keep your own ids and report them with `ReportClientAssignment` instead.
 
-- **Your game has no stable player id of its own:** use `ABAssignment.UserId`, a random id the package creates once per install.
-  [Section 3.3](#33-ads-start) passes it to the Metica SDK and to `MaxSdk.SetUserId`.
-- **Your game has its own stable player id:** pass that id instead, to `MeticaInitConfig` on the Metica route and to `MaxSdk.SetUserId` on your own MAX route, and report the same id with `ABAssignment.ReportCustomId` (see [Link your own player id](#link-your-own-player-id)).
-  The Metica SDK takes the user id only at init, so the id must exist when ads start.
-  If your player id does not exist yet when ads start (for example before the first login), pass `ABAssignment.UserId` for that session and switch to your own id from the next session.
+- The Metica SDK takes the user id at its first init of the launch, which can be an init for analytics only, long before ads start.
+  Pass `ABAssignment.UserId` from that first init, and pass the same id every time if you initialize the Metica SDK more than once.
+- On your own MAX route, call `MaxSdk.SetUserId` before `MaxSdk.InitializeSdk()` and do not set it again later.
+  Check that no other plugin calls `MaxSdk.SetUserId`.
+- Keep the same id for the life of the install, even when your own player id appears later (for example after a login).
+  The Metica SDK keeps its state per user id, so a different id makes the player a new Metica user, and MAX sees two ids for one player.
+- If your game is already live and passes another id to `MeticaInitConfig`, switching it to `ABAssignment.UserId` makes your existing players new users for Metica.
+  Agree the switch with Metica before you release it.
 
-Use the same id on both routes, and never leave it out.
-Without a user id, the Metica SDK generates its own and gives it to MAX, and on your own MAX route MAX gets none; the package knows neither.
+Never leave the user id out.
+Without one, the Metica SDK generates its own and gives it to MAX, and on your own MAX route MAX gets none.
+In both cases the ad revenue cannot be matched to the player's group.
 
 **Optional: copies for your own analytics.** Metica always gets the events. If you also want them in your own analytics:
 
@@ -201,7 +207,7 @@ rc.FetchAsync(System.TimeSpan.Zero).ContinueWithOnMainThread(fetchTask => {
 This is where the group is decided. Read `ABAssignment.Current` once, then start **either** the Metica SDK **or** your own ad code, and report the start and the result with `ReportAdsInit`.
 
 The snippets pass `assignment.UserId` (the same value as `ABAssignment.UserId`) to both SDKs.
-If your game has its own stable player id, pass that id in both arms instead and report it, as described in [3.1](#31-app-start).
+Keep passing `ABAssignment.UserId` even if your game has its own player id (see [3.1](#31-app-start)).
 
 ```csharp
 using System.Threading.Tasks;
@@ -320,6 +326,7 @@ Run a **development build on a device or emulator**. The Unity Editor and deskto
 | Wrong app id or API key | `Metica ingestion rejected <n> event(s) with HTTP 401 ...` (or 403). Fix the values passed to `Initialize`. |
 | `Initialize` missing | `ABAssignment.Initialize has not been called yet; events are queued until it is.` |
 | Ads shown | The placement in your ad logs starts with `metica|` or `baseline|` |
+| Ad revenue has a user id | In AppLovin's user-level revenue report, rows of both groups have a User ID |
 | Client-managed group reported ([client-managed assignment](#client-managed-assignment)) | `Client-managed group metica, experiment "", provider user <your id or "not known yet">, user <ABAssignment.UserId>` |
 
 To test a fresh install on Android: `adb shell pm clear <your.package.name>`. This also creates a new user id, so the device may land in the other group.
@@ -377,7 +384,7 @@ Events stay in a queue on the device while it is offline or Metica cannot be rea
 
 **Can I link my own player id?**
 Yes: `ABAssignment.ReportCustomId(yourPlayerId, "login")` (see [Link your own player id](#link-your-own-player-id)). It never changes the group.
-It is required if you give that id to the Metica SDK or MAX as their user id.
+It is a link only: keep giving the Metica SDK and MAX `ABAssignment.UserId` (see [3.1](#31-app-start)).
 
 **Unity says `Newtonsoft.Json` is defined twice.**
 Remove the extra `Newtonsoft.Json.dll` from your `Assets` folder and keep `com.unity.nuget.newtonsoft-json`.
@@ -404,12 +411,16 @@ If your game has its own player id (a login or backend id), report it when it is
 ABAssignment.ReportCustomId(yourPlayerId, "login");   // the label is optional
 ```
 
-If you give this id to the Metica SDK or MAX as their user id, the report is required, and the id must be the exact same string.
-Without it, ad revenue under that id cannot be matched to the player's group.
-
-It sends one `upliftCustomIdMapping` event that pairs your id with `ABAssignment.UserId`. Call it at any time, before or after `Initialize` and after ads have started; calling it on every launch is fine. It never changes the group or `ABAssignment.UserId`. Pass an opaque or hashed id, not an email address or phone number. Rules and payload: [package reference](Packages/com.abassignment.unity/README.md#custom-id-mapping).
+It sends one `upliftCustomIdMapping` event that pairs your id with `ABAssignment.UserId`.
+Call it at any time, before or after `Initialize` and after ads have started.
+It never changes the group or `ABAssignment.UserId`.
+Call it on every launch: the package does not store the id and sends it once per session.
+The id, and the label if you give one, must not be blank and must be at most 200 characters; otherwise the call is ignored with an error log.
+Pass an opaque or hashed id, not an email address or phone number.
+Rules and payload: [package reference](Packages/com.abassignment.unity/README.md#custom-id-mapping).
 
 `AddCustomUserId` from earlier versions still works unchanged; it adds ids to `upliftAssignment` instead of sending them at once.
+Neither call replaces `ABAssignment.UserId` as the user id of the Metica SDK and MAX (see [3.1](#31-app-start)).
 
 ### Client-managed assignment
 
@@ -431,6 +442,10 @@ Use this instead of the Firebase parameter if your game already decides itself w
        ABAssignment.ReportClientAssignment(Group.Baseline, myMaxUserId);   // the id you pass to MaxSdk.SetUserId
    }
    ```
+
+   Your own MAX route must have a user id: call `MaxSdk.SetUserId` before `MaxSdk.InitializeSdk()` and report that id here.
+   If your game has no id of its own for MAX, use `ABAssignment.UserId`.
+   Without a MAX user id there is nothing to report, and that player's ad revenue cannot be matched to the group.
 
 3. Call `ABAssignment.ReportAdsInit(AdsInitStage.Started)` just before you start the ad SDK, then `Succeeded` or `Failed` when its init ends. On the Metica route, report the id once init returns it:
 
