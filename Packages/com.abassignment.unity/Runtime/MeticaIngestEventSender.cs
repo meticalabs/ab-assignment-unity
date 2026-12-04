@@ -209,7 +209,8 @@ namespace AB.Assignment {
 
         /// <summary>
         /// The request body. Each event has only what the uplift analysis needs: eventType (the event name), eventId,
-        /// appId, eventTime (epoch ms), userId, platform and customPayload (with consent_status).
+        /// appId, eventTime (epoch ms), userId, platform, appVersion (left out when unknown) and customPayload (with
+        /// consent_status).
         /// </summary>
         internal static string BuildBody(List<QueuedEvent> batch, string appId, string platform, string consentStatus) {
             var events = new List<Dictionary<string, object>>(batch.Count);
@@ -222,9 +223,12 @@ namespace AB.Assignment {
                     { "appId", appId },
                     { "eventTime", e.EventTimeMs },
                     { "userId", e.UserId },
-                    { "platform", platform },
-                    { "customPayload", payload }
+                    { "platform", platform }
                 };
+                if (e.AppVersion != null) {
+                    item["appVersion"] = e.AppVersion;
+                }
+                item["customPayload"] = payload;
                 events.Add(item);
             }
             return JsonConvert.SerializeObject(new Dictionary<string, object> { { "events", events } }, Formatting.None);

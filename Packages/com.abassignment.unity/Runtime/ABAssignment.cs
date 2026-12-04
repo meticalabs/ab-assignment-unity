@@ -219,11 +219,12 @@ namespace AB.Assignment {
         }
 
         /// <summary>
-        /// Starts a new process-like state over the given storage, clock, transport and platform, with no backoff
-        /// jitter. Tests only.
+        /// Starts a new process-like state over the given storage, clock, transport, platform and app version, with no
+        /// backoff jitter. Tests only.
         /// </summary>
-        internal static void ResetForTests(IKeyValueStore store, IClock clock, IIngestTransport transport, string platform) {
-            _engine = new AssignmentEngine(store, clock, transport, platform, () => 1.0);
+        internal static void ResetForTests(IKeyValueStore store, IClock clock, IIngestTransport transport, string platform,
+            string appVersion) {
+            _engine = new AssignmentEngine(store, clock, transport, platform, () => appVersion, () => 1.0);
         }
 
         // Runs first in play mode, on the main thread. Also resets statics when domain reload is disabled.
@@ -243,7 +244,7 @@ namespace AB.Assignment {
         private static AssignmentEngine CreateEngine() {
             var random = new System.Random();
             return new AssignmentEngine(new PlayerPrefsStore(), new SystemClock(), new UnityWebRequestTransport(),
-                CurrentPlatform(), () => 0.5 + 0.5 * random.NextDouble());
+                CurrentPlatform(), () => Application.version, () => 0.5 + 0.5 * random.NextDouble());
         }
 
         // Events are sent from Android and iOS players only.

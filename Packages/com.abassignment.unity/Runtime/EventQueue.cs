@@ -13,6 +13,8 @@ namespace AB.Assignment {
         /// <summary>Unix epoch milliseconds when the event was logged.</summary>
         public long EventTimeMs;
         public string UserId;
+        /// <summary>The app version when the event was logged; null when unknown, and then not sent.</summary>
+        public string AppVersion;
         /// <summary>Flat; consent_status is added at send time.</summary>
         public Dictionary<string, object> Payload;
     }
@@ -31,6 +33,8 @@ namespace AB.Assignment {
         private const string IdField = "id";
         private const string TimeField = "time";
         private const string UserField = "user";
+        // Absent in queues stored by 2.2.1 and earlier; such events are sent without an app version.
+        private const string AppVersionField = "app_version";
 
         private readonly IKeyValueStore _store;
         private readonly List<QueuedEvent> _events = new List<QueuedEvent>();
@@ -76,6 +80,9 @@ namespace AB.Assignment {
                 } else {
                     completeOldEvent(e);
                     completed = true;
+                }
+                if (entry.TryGetValue(AppVersionField, out object version) && version is string appVersion) {
+                    e.AppVersion = appVersion;
                 }
                 _events.Add(e);
             }
@@ -126,7 +133,8 @@ namespace AB.Assignment {
                     { PayloadField, e.Payload },
                     { IdField, e.EventId },
                     { TimeField, e.EventTimeMs },
-                    { UserField, e.UserId }
+                    { UserField, e.UserId },
+                    { AppVersionField, e.AppVersion }
                 });
             }
             _store.SetString(StoreKey, Json.Write(items));

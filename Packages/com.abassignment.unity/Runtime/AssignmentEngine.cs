@@ -34,6 +34,7 @@ namespace AB.Assignment {
         private readonly EventQueue _queue;
         private readonly MeticaIngestEventSender _sender;
         private readonly string _platform;
+        private readonly Func<string> _readAppVersion;
         private readonly List<Action<string, IReadOnlyDictionary<string, object>>> _listeners =
             new List<Action<string, IReadOnlyDictionary<string, object>>>();
 
@@ -47,6 +48,8 @@ namespace AB.Assignment {
         private string _userId = "";
         private string _sessionId = "";
         private string _sessionError;
+        // Read once at session start; null when unknown.
+        private string _appVersion;
         private long _initMs;
 
         // A valid Firebase value received in this session before the group was decided.
@@ -76,12 +79,14 @@ namespace AB.Assignment {
         private bool _adsInitRetried;
 
         /// <param name="platform">"android" or "ios"; null on other platforms, where events are not sent.</param>
+        /// <param name="readAppVersion">Returns the app version; called once, on the main thread, at session start.</param>
         /// <param name="jitter">Backoff jitter factor in [0.5, 1.0].</param>
         public AssignmentEngine(IKeyValueStore store, IClock clock, IIngestTransport transport, string platform,
-            Func<double> jitter) {
+            Func<string> readAppVersion, Func<double> jitter) {
             _store = store;
             _clock = clock;
             _platform = platform;
+            _readAppVersion = readAppVersion;
             _queue = new EventQueue(store);
             _sender = new MeticaIngestEventSender(_queue, clock, transport, jitter, () => Labels.For(_consentStatus));
         }
@@ -126,6 +131,11 @@ namespace AB.Assignment {
             } catch (Exception e) {
                 AssignmentLog.Error("Starting the session failed; the device will be unassigned this session: " + e);
                 _sessionError = Truncate(e.GetType().Name + ": " + e.Message);
+            }
+            try {
+                _appVersion = NormalizeAppVersion(_readAppVersion());
+            } catch (Exception e) {
+                AssignmentLog.Error("Could not read the app version; events are sent without it: " + e);
             }
             // Separate, so a failure above does not leave earlier sessions' events unloaded (and then overwritten).
             try {
@@ -833,6 +843,7 @@ namespace AB.Assignment {
                 EventId = Guid.NewGuid().ToString("D"),
                 EventTimeMs = ToUnixMs(_clock.UtcNow),
                 UserId = _userId,
+                AppVersion = _appVersion,
                 Payload = payload
             };
             _queue.Enqueue(e);
@@ -869,6 +880,14 @@ namespace AB.Assignment {
             e.UserId = _userId;
             // 0.1.0 cut errors at 256 characters; ingestion would accept a longer string and drop it later.
             EventValidation.CapStrings(e.Payload);
+        }
+
+        /// <summary>Null or empty means unknown (null); a longer value is capped like a payload string.</summary>
+        internal static string NormalizeAppVersion(string appVersion) {
+            if (string.IsNullOrEmpty(appVersion)) {
+                return null;
+            }
+            return EventValidation.Cap(appVersion);
         }
 
         private static long ToUnixMs(DateTime utc) {
