@@ -87,7 +87,7 @@ Deadlines are checked every frame by the library, so they fire only while the ap
 
 ```json
 {"eventType":"upliftCustomIdMapping","eventId":"<uuid>","appId":"<appId>","eventTime":1792144800000,
- "userId":"<ABAssignment.UserId>","platform":"android",
+ "userId":"<ABAssignment.UserId>","platform":"android","appVersion":"1.0.36",
  "customPayload":{"assignment_user_id":"<ABAssignment.UserId>","custom_id":"player-42","custom_id_source":"login",
   "session_id":"<session>","activity_date_utc":"2026-10-16","consent_status":"unknown"}}
 ```
@@ -117,7 +117,7 @@ Until the game calls `ReportClientAssignment(group, providerUserId, experimentId
 
 ```json
 {"eventType":"upliftAssignment","eventId":"<uuid>","appId":"<appId>","eventTime":1792144800000,
- "userId":"<ABAssignment.UserId>","platform":"android",
+ "userId":"<ABAssignment.UserId>","platform":"android","appVersion":"1.0.36",
  "customPayload":{"experiment_id":"","group":"metica","metica_route":true,"provider_user_id":"<id the ad stack used>",
   "assignment_user_id":"<ABAssignment.UserId>","config_source":"client_managed","session_id":"<session>",
   "activity_date_utc":"2026-10-16","consent_status":"unknown"}}
@@ -228,9 +228,12 @@ Each event has exactly these fields, and nothing else:
 | `eventTime` | Unix epoch milliseconds when the event was logged |
 | `userId` | `ABAssignment.UserId`, a random id generated on first launch |
 | `platform` | `android` or `ios` |
+| `appVersion` | The game's version (`Application.version`, the Version in Player Settings) when the event was logged. Left out when it is empty. |
 | `customPayload` | The event's fields from the table above, plus `consent_status` |
 
-No app, package or SDK version, no device fields (model, manufacturer, OS version or build, phone/tablet, memory, locale, time zone, country) and no advertising or vendor id (GAID, IDFA, IDFV). Their columns stay null. Events queued on the device by 1.0.0 are also sent without their device fields.
+`appVersion` is read once per session, at session start, and stored with each queued event, so an event queued by one build keeps that build's version when a later build sends it. Events queued by 2.2.1 or earlier are sent without it. Longer than 200 characters, it is cut like a payload string. The Metica SDK sends the same field on its own events; it fills the `appversion` column of the `uplift_assignment`, `uplift_config_fetch` and `uplift_ads_init` tables, so those events can be split by build. It is not part of the payload, so `EventLogged` subscribers do not get it.
+
+No package or SDK version, no device fields (model, manufacturer, OS version or build, phone/tablet, memory, locale, time zone, country) and no advertising or vendor id (GAID, IDFA, IDFV). Their columns stay null. Events queued on the device by 1.0.0 are also sent without their device fields.
 
 ### Forwarding to your own analytics
 

@@ -23,6 +23,7 @@ namespace AB.Assignment.Tests {
                 EventId = "134e4d62-421c-437a-975d-b3b5545ddfbe",
                 EventTimeMs = 1792592101176L,
                 UserId = "6c0f2b0e9d6a4f7f8a0c1d2e3f405162",
+                AppVersion = "1.0.36",
                 Payload = new Dictionary<string, object> {
                     { "experiment_id", "studio_mygame-20261016-50" },
                     { "group", "metica" },
@@ -39,9 +40,26 @@ namespace AB.Assignment.Tests {
             const string golden =
                 "{\"events\":[{\"eventType\":\"upliftAssignment\",\"eventId\":\"134e4d62-421c-437a-975d-b3b5545ddfbe\"," +
                 "\"appId\":\"test-app-id\",\"eventTime\":1792592101176,\"userId\":\"6c0f2b0e9d6a4f7f8a0c1d2e3f405162\"," +
-                "\"platform\":\"android\",\"customPayload\":{\"experiment_id\":\"studio_mygame-20261016-50\",\"group\":\"metica\",\"metica_route\":true," +
+                "\"platform\":\"android\",\"appVersion\":\"1.0.36\",\"customPayload\":{\"experiment_id\":\"studio_mygame-20261016-50\",\"group\":\"metica\",\"metica_route\":true," +
                 "\"metica_percentage\":50.0,\"config_source\":\"remote_this_session\",\"session_id\":\"18e09451d68345aeacfe1f44cfdbb6e1\"," +
                 "\"activity_date_utc\":\"2026-10-21\",\"fetch_latency_ms\":812,\"error\":null,\"consent_status\":\"granted\"}}]}";
+            Assert.AreEqual(golden, body);
+        }
+
+        [Test]
+        public void BodyLeavesOutAnUnknownAppVersion() {
+            var e = new QueuedEvent {
+                Name = "upliftConfigFetch",
+                EventId = "134e4d62-421c-437a-975d-b3b5545ddfbe",
+                EventTimeMs = 1792592101176L,
+                UserId = "u1",
+                Payload = new Dictionary<string, object> { { "fetch_status", "timeout" } }
+            };
+            string body = MeticaIngestEventSender.BuildBody(new List<QueuedEvent> { e }, "test-app-id", Android, "unknown");
+            const string golden =
+                "{\"events\":[{\"eventType\":\"upliftConfigFetch\",\"eventId\":\"134e4d62-421c-437a-975d-b3b5545ddfbe\"," +
+                "\"appId\":\"test-app-id\",\"eventTime\":1792592101176,\"userId\":\"u1\",\"platform\":\"android\"," +
+                "\"customPayload\":{\"fetch_status\":\"timeout\",\"consent_status\":\"unknown\"}}]}";
             Assert.AreEqual(golden, body);
         }
 
@@ -57,9 +75,10 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(ApiKey, request.ApiKey);
             JObject e = (JObject)request.Events[0];
             CollectionAssert.AreEqual(new[] {
-                "eventType", "eventId", "appId", "eventTime", "userId", "platform", "customPayload"
+                "eventType", "eventId", "appId", "eventTime", "userId", "platform", "appVersion", "customPayload"
             }, e.Properties().Select(p => p.Name).ToArray(), "no device or SDK version fields");
             Assert.AreEqual("upliftAssignment", (string)e["eventType"]);
+            Assert.AreEqual(Version, (string)e["appVersion"]);
             StringAssert.IsMatch(LowercaseUuidV4.ToString(), (string)e["eventId"]);
             Assert.AreEqual(AppId, (string)e["appId"]);
             Assert.AreEqual(JTokenType.Integer, e["eventTime"].Type);
@@ -416,6 +435,7 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual("user-0", (string)e["userId"]);
             Assert.AreEqual(10000L, (long)e["customPayload"]["fetch_latency_ms"]);
             Assert.AreEqual("android", (string)e["platform"]);
+            Assert.IsNull(e["appVersion"], "the version that logged it is unknown");
             Assert.AreEqual(0, StoredQueue().Count);
         }
 
@@ -442,6 +462,67 @@ namespace AB.Assignment.Tests {
             CollectionAssert.AreEqual(new[] {
                 "eventType", "eventId", "appId", "eventTime", "userId", "platform", "customPayload"
             }, e.Properties().Select(p => p.Name).ToArray());
+        }
+
+        [Test]
+        public void EventKeepsTheAppVersionItWasLoggedWith() {
+            Transport.AutoStatus = null;
+            NewProcess();
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.FetchFailed, null, "offline");
+            Assert.AreEqual(Version, ((Dictionary<string, object>)StoredQueue()[0])["app_version"]);
+
+            // The app is updated before the event is sent.
+            int before = Transport.Requests.Count;
+            Transport.AutoStatus = 202;
+            AppVersion = "1.0.37";
+            NewProcess();
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.FetchFailed, null, "offline");
+            List<JObject> sent = Transport.Requests.Skip(before).SelectMany(r => r.Events).Cast<JObject>().ToList();
+            Assert.AreEqual(2, sent.Count);
+            Assert.AreEqual(Version, (string)sent[0]["appVersion"], "logged by the old build");
+            Assert.AreEqual("1.0.37", (string)sent[1]["appVersion"]);
+            Assert.AreEqual(0, StoredQueue().Count);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        public void UnknownAppVersionIsLeftOut(string appVersion) {
+            AppVersion = appVersion;
+            StartSessionCached(ConfigA());
+            JObject e = (JObject)Transport.Last.Events[0];
+            CollectionAssert.AreEqual(new[] {
+                "eventType", "eventId", "appId", "eventTime", "userId", "platform", "customPayload"
+            }, e.Properties().Select(p => p.Name).ToArray());
+            CollectionAssert.IsEmpty(Errors);
+        }
+
+        [Test]
+        public void AppVersionReadFailureIsLoggedAndEventsAreSentWithoutIt() {
+            var engine = new AssignmentEngine(Store, Clock, Transport, Android,
+                () => throw new InvalidOperationException("no version"), () => 1.0);
+            engine.Initialize(new ABAssignmentOptions(AppId, ApiKey));
+            engine.ReportRemoteConfig(RemoteConfigStatus.FetchFailed, null, "offline");
+            Assert.AreEqual(1, Errors.Count);
+            StringAssert.StartsWith("[ABAssignment] Could not read the app version; events are sent without it: ", Errors[0]);
+            JObject e = (JObject)Transport.Last.Events[0];
+            Assert.AreEqual("upliftConfigFetch", (string)e["eventType"]);
+            Assert.IsNull(e["appVersion"]);
+        }
+
+        [Test]
+        public void LongAppVersionIsCapped() {
+            AppVersion = new string('9', 300);
+            StartSessionCached(ConfigA());
+            string sent = (string)Transport.Last.Events[0]["appVersion"];
+            Assert.AreEqual(200, sent.Length);
+            StringAssert.EndsWith(EventValidation.TruncationSuffix, sent);
+        }
+
+        [Test]
+        public void AppVersionIsNotInTheListenerPayload() {
+            StartSessionCached(ConfigA());
+            Assert.IsFalse(Assignments()[0].Payload.ContainsKey("appVersion"));
+            Assert.IsFalse(Assignments()[0].Payload.ContainsKey("app_version"));
         }
 
         [Test]

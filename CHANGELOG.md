@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.3.0] - 2026-12-04
+
+Every event carries the game's app version again, so assignment events can be split by build (MET-18633).
+
+- New top-level field `appVersion` on `upliftAssignment`, `upliftConfigFetch`, `upliftAdsInit` and `upliftCustomIdMapping`, after `platform`. The value is `Application.version`, read once at session start. It is the field the Metica SDK sends on its own events; in the `uplift_assignment`, `uplift_config_fetch` and `uplift_ads_init` tables it fills the `appversion` column, which 1.1.0 to 2.2.1 left empty.
+- The version is stored with each queued event (new key `app_version` in `metica_assignment_queue_v1`), so an event queued by one build and sent by the next keeps the version of the build that logged it. Events queued by 2.2.1 or earlier are sent without `appVersion`.
+- An empty version leaves the field out; a version longer than 200 characters is cut like a payload string.
+- `customPayload`, the request URL and the `EventLogged` payload are unchanged.
+
 ## [2.2.1] - 2026-10-27
 
 2.2.0 had the same code, but its package.json still said 2.1.0 and these changes had no release heading. 2.2.1 fixes the package version and the changelog only.

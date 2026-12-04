@@ -33,12 +33,12 @@ Requirements: Unity 2021.3 or later, Android or iOS. Your game needs Firebase Re
 Add this line to the `dependencies` in your project's `Packages/manifest.json`:
 
 ```json
-"com.abassignment.unity": "https://github.com/meticalabs/ab-assignment-unity.git?path=/Packages/com.abassignment.unity#v2.2.1"
+"com.abassignment.unity": "https://github.com/meticalabs/ab-assignment-unity.git?path=/Packages/com.abassignment.unity#v2.3.0"
 ```
 
 Or in Unity: **Window › Package Manager › + › Add package from git URL…** and paste the URL (the part in quotes after the colon).
 
-`#v2.2.1` pins the version. To update later, change the tag.
+`#v2.3.0` pins the version. To update later, change the tag.
 
 Notes:
 
@@ -482,11 +482,12 @@ The package sends four events, `upliftAssignment`, `upliftConfigFetch`, `upliftA
 | `eventTime` | When the event was logged, Unix epoch milliseconds |
 | `userId` | The random id the package generates on first launch (`ABAssignment.UserId`). It is not derived from any device or advertising id. |
 | `platform` | `android` or `ios` |
+| `appVersion` | Your game's version (`Application.version`, the Version in Player Settings) when the event was logged; left out when it is empty |
 | `customPayload` | The event's own fields (experiment id, group, route, config source, fetch and ads-init outcome, session id, UTC date; full list in the [package README](Packages/com.abassignment.unity/README.md#events)) and `consent_status`. `custom_user_ids`, `custom_id` and `provider_user_id` hold only ids your game passes to `AddCustomUserId`, `ReportCustomId` and `ReportClientAssignment`. `assignment_user_id` repeats `ABAssignment.UserId` in `upliftCustomIdMapping` and in client-managed `upliftAssignment`. |
 
 The request URL repeats `appId`, `userId` and `platform` as query parameters.
 
-Nothing else is sent: no app or package version, no device model, manufacturer, OS version, memory, locale, time zone or country, and no advertising or vendor id (GAID, IDFA, IDFV). The package never reads those ids; an id your game passes in is sent as given. As with any HTTP request, Metica's servers see the device's IP address.
+Nothing else is sent: no package version, no device model, manufacturer, OS version, memory, locale, time zone or country, and no advertising or vendor id (GAID, IDFA, IDFV). The package never reads those ids; an id your game passes in is sent as given. As with any HTTP request, Metica's servers see the device's IP address.
 
 ## Repository layout
 

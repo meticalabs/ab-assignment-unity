@@ -147,12 +147,14 @@ namespace AB.Assignment.Tests {
         protected const string ApiKey = "test-api-key";
 
         protected const string Android = "android";
+        protected const string Version = "1.0.36";
 
         protected FakeStore Store;
         protected FakeClock Clock;
         protected FakeListener Sink;
         private protected FakeTransport Transport;
         protected string Platform;
+        protected string AppVersion;
         protected List<string> Errors;
         protected List<string> Warnings;
         private Action<LogType, string> _previousHandler;
@@ -164,6 +166,7 @@ namespace AB.Assignment.Tests {
             Sink = new FakeListener();
             Transport = new FakeTransport();
             Platform = Android;
+            AppVersion = Version;
             Errors = new List<string>();
             Warnings = new List<string>();
             _previousHandler = AssignmentLog.Handler;
@@ -181,7 +184,7 @@ namespace AB.Assignment.Tests {
         [TearDown]
         public void TearDownBase() {
             AssignmentLog.Handler = _previousHandler;
-            ABAssignment.ResetForTests(new FakeStore(), new FakeClock(Start), new FakeTransport(), Android);
+            ABAssignment.ResetForTests(new FakeStore(), new FakeClock(Start), new FakeTransport(), Android, Version);
         }
 
         protected static string Config(string experimentId, string percentage, bool enabled) {
@@ -203,7 +206,7 @@ namespace AB.Assignment.Tests {
 
         /// <summary>A new process over the same storage, not initialized and without the listener.</summary>
         protected void NewBareProcess() {
-            ABAssignment.ResetForTests(Store, Clock, Transport, Platform);
+            ABAssignment.ResetForTests(Store, Clock, Transport, Platform, AppVersion);
         }
 
         /// <summary>
