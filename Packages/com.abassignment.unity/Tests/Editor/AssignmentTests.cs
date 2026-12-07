@@ -219,6 +219,35 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(false, Assignments()[1].Payload["metica_route"]);
         }
 
+        [TestCase(Group.Metica, Group.Metica)]
+        [TestCase(Group.Baseline, Group.Metica)]
+        [TestCase(Group.Baseline, Group.Baseline)]
+        public void RampKeepsTheBucketAndMovesOnlyBaselineBelowTheNewShare(Group before, Group after) {
+            string user = FindRampUserId(before, after);
+            SetUserId(user);
+            AssignmentResult a = StartSession(ConfigA());
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success, RampConfig(ExperimentB, "90", ExperimentA), null);
+            AssignmentResult b = StartSession();
+
+            Assert.AreEqual(before, a.Group);
+            Assert.AreEqual(after, b.Group);
+            Assert.AreEqual(ExperimentB, b.ExperimentId);
+            Assert.AreEqual(9000, b.MeticaPercentageBasisPoints);
+            Assert.AreEqual(a.Bucket, b.Bucket);
+            Assert.IsTrue(b.IsNewAssignment);
+            Assert.AreEqual(ExperimentB, Assignments()[1].Payload["experiment_id"]);
+        }
+
+        [Test]
+        public void RampNeverMovesAMeticaDeviceToBaseline() {
+            for (int i = 0; i < 10000; i++) {
+                int bucket = Bucketing.Bucket(ExperimentA, "user-" + i);
+                if (Bucketing.GroupFor(bucket, 5000) == Group.Metica) {
+                    Assert.AreEqual(Group.Metica, Bucketing.GroupFor(bucket, 9000));
+                }
+            }
+        }
+
         [Test]
         public void AToBToARestoresTheOriginalGroup() {
             string user = FindUserId(ExperimentA, 5000, Group.Baseline);

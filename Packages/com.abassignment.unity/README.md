@@ -42,7 +42,8 @@ Firebase Remote Config mapping (the game owns this; the package has no Firebase 
 ## Groups and route
 
 - `Group`: `Metica`, `Baseline` or `Unassigned`. `Label` is `metica`, `baseline` or `unassigned`.
-- `bucket = uint64_be(SHA256(UTF8(experiment_id + ":" + user_id))[0..8]) % 10000`; `group = bucket < metica_percentage × 100 ? Metica : Baseline`. The salt is the full `experiment_id`, so the group is a pure function of `(user_id, experiment_id)`.
+- `bucket = uint64_be(SHA256(UTF8(bucketing_experiment_id + ":" + user_id))[0..8]) % 10000`; `group = bucket < metica_percentage × 100 ? Metica : Baseline`. The salt is `bucketing_experiment_id`, which is the full `experiment_id` unless the value sets another one, so the group is a pure function of `(user_id, bucketing_experiment_id, metica_percentage)`.
+- **Percentage change that keeps the buckets (ramp):** a new `experiment_id` whose `bucketing_experiment_id` is the id of the experiment before it gives every device the bucket it already has. A higher percentage then moves only Baseline devices with a bucket between the old and the new share to Metica; no Metica device moves to Baseline. A lower percentage moves only Metica devices between the two shares to Baseline. Without `bucketing_experiment_id` a new `experiment_id` is an independent draw for every device.
 - **When the group is decided:** on first need. It uses a valid Firebase value received earlier in this session (`remote_this_session`), otherwise the value cached from an earlier session (`cached_remote`). With neither, the session is `Unassigned` (`unassigned_waiting`): the game runs its own ad code, and a value that arrives later is cached and applies from the next session. `unassigned_error` means deciding failed.
 - After the group is decided it never changes during the session; a later value only updates the cache.
 - `RunMetica` (the route) = `Group == Metica && enabled`. The kill switch changes the route only, never the group or the label.
@@ -282,7 +283,7 @@ Every `upliftAssignment` row on its own falls into exactly one of these classes:
 | `studio_mygame-20261016-90` | `user-2` | 9362 |
 | `studio_mygame-20261016-90` | `6c0f2b0e9d6a4f7f8a0c1d2e3f405162` | 4386 |
 
-The percentage is the last `-` segment of `experiment_id`.
+The percentage is the last `-` segment of `experiment_id`. With `bucketing_experiment_id` set, the bucket is the one in this table for that id.
 
 ## Tests
 
@@ -302,8 +303,9 @@ One parameter, value type **JSON**, in the Remote Config parameter group "Metica
 
 | Field | Type | Rules |
 |---|---|---|
-| `experiment_id` | string, required | Format `<studio>_<game>-<datestamp>-<metica_percentage>`, e.g. `studio_mygame-20261016-50` at 50 %. Pattern `^[a-z0-9._]{1,64}-[0-9]{8}-(100\|[1-9]?[0-9](\.[0-9]?[1-9])?)$` (at most 79 characters). The game segment is `<studio>_<game>`, lower case, with no `-` (the pattern also accepts `.`, so package-id style segments stay valid). The datestamp is a real UTC calendar date `YYYYMMDD`. The percentage segment is in canonical form: no leading zeros, no trailing decimal zeros, at most two decimals (`50`, `12.5`, `0.05`, `100`; not `050`, `50.0`, `12.50`). **The percentage segment must equal `metica_percentage`** (compared in basis points). The id is also the hash salt. |
+| `experiment_id` | string, required | Format `<studio>_<game>-<datestamp>-<metica_percentage>`, e.g. `studio_mygame-20261016-50` at 50 %. Pattern `^[a-z0-9._]{1,64}-[0-9]{8}-(100\|[1-9]?[0-9](\.[0-9]?[1-9])?)$` (at most 79 characters). The game segment is `<studio>_<game>`, lower case, with no `-` (the pattern also accepts `.`, so package-id style segments stay valid). The datestamp is a real UTC calendar date `YYYYMMDD`. The percentage segment is in canonical form: no leading zeros, no trailing decimal zeros, at most two decimals (`50`, `12.5`, `0.05`, `100`; not `050`, `50.0`, `12.50`). **The percentage segment must equal `metica_percentage`** (compared in basis points). The id is also the hash salt, unless `bucketing_experiment_id` is set. |
 | `metica_percentage` | number, required | Share of devices assigned to the Metica group under this `experiment_id`, 0–100, at most two decimals. Because it is part of the id, changing it means publishing a new `experiment_id`. |
+| `bucketing_experiment_id` | string, optional | The hash salt instead of `experiment_id`: the id of an earlier experiment whose buckets this one keeps. Same format rules as `experiment_id`; its percentage segment is not compared with `metica_percentage`. Leave it out to draw every device again. A chain of percentage changes keeps the id of the first experiment. Library 2.3.0 and earlier ignore the field and draw every device again under the new `experiment_id`. |
 | `enabled` | bool, required | Kill switch. `false`: no device routes ads to Metica, from the session in which the value arrives (if it arrives before the group is needed) or else from the next session. The assigned group and the labels do not change. It may change under the same `experiment_id`. |
 
 There is no schema version and no config version.

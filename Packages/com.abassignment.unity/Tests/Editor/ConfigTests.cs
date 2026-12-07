@@ -61,6 +61,26 @@ namespace AB.Assignment.Tests {
             Assert.IsFalse(config.Enabled);
         }
 
+        [Test]
+        public void BucketingExperimentIdDefaultsToTheExperimentId() {
+            Assert.IsTrue(AssignmentConfig.TryParse(Config(Game + "50", "50"), out AssignmentConfig config, out string error), error);
+            Assert.AreEqual(Game + "50", config.BucketingExperimentId);
+        }
+
+        [Test]
+        public void AcceptsBucketingExperimentIdOfAnEarlierExperiment() {
+            string json = "{\"experiment_id\":\"studio_mygame-20261020-90\",\"metica_percentage\":90,\"enabled\":true," +
+                          "\"bucketing_experiment_id\":\"" + Game + "50\"}";
+            Assert.IsTrue(AssignmentConfig.TryParse(json, out AssignmentConfig config, out string error), error);
+            Assert.AreEqual("studio_mygame-20261020-90", config.ExperimentId);
+            Assert.AreEqual(Game + "50", config.BucketingExperimentId);
+            Assert.AreEqual(9000, config.MeticaPercentageBasisPoints);
+        }
+
+        [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":50}", TestName = "bucketing_experiment_id wrong type")]
+        [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":null}", TestName = "bucketing_experiment_id null")]
+        [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":\"\"}", TestName = "bucketing_experiment_id empty")]
+        [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":\"studio_mygame-20261016\"}", TestName = "bucketing_experiment_id without percentage segment")]
         [TestCase("{\"metica_percentage\":50,\"enabled\":true}", TestName = "Missing experiment_id")]
         [TestCase("{\"experiment_id\":\"" + Game + "50\",\"enabled\":true}", TestName = "Missing metica_percentage")]
         [TestCase("{\"experiment_id\":\"" + Game + "50\",\"metica_percentage\":50}", TestName = "Missing enabled")]

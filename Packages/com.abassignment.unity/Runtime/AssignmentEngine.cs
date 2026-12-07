@@ -582,7 +582,7 @@ namespace AB.Assignment {
                     "no Firebase config received before the group was needed");
             }
 
-            int bucket = Bucketing.Bucket(config.ExperimentId, _userId);
+            int bucket = Bucketing.Bucket(config.BucketingExperimentId, _userId);
             Group group = Bucketing.GroupFor(bucket, config.MeticaPercentageBasisPoints);
             bool runMetica;
             if (config.Enabled) {

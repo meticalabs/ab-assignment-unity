@@ -654,3 +654,56 @@ test("enable checks --experiment-id before loading credentials", async () => {
     }
     assert.match(errors.join("\n"), /does not match/);
 });
+
+// Ramp
+const RAMP_ARGS = { parameter: NAME, condition: null, dryRun: false, yes: true, newExperiment: false, ramp: true };
+
+function publishedValue(client) {
+    return client.puts[1][0].parameterGroups.Metica.parameters[NAME].defaultValue.value;
+}
+
+test("ramp keeps the buckets of the published experiment", async () => {
+    const client = new FakeClient(templateWith(config(GAME + "50", "50")));
+    const [code, out] = await runQuietly(ma.commandSet, client, RAMP_ARGS, NEW);
+    assert.equal(code, 0);
+    assert.equal(publishedValue(client), '{"experiment_id":"acme_blockpuzzle-20261101-90","metica_percentage":90,' +
+        '"enabled":true,"bucketing_experiment_id":"acme_blockpuzzle-20261016-50"}');
+    assert.ok(out.includes("Devices keep their bucket from acme_blockpuzzle-20261016-50"));
+    assert.ok(!out.includes("Every device is assigned again"));
+});
+
+test("a second ramp keeps the buckets of the first experiment", () => {
+    const first = ma.rampValue(config(GAME + "50", "50"), config("acme_blockpuzzle-20261101-70", "70"));
+    const second = ma.rampValue(first, NEW);
+    assert.equal(JSON.parse(second).bucketing_experiment_id, GAME + "50");
+});
+
+test("ramp needs a valid published value", () => {
+    assert.throws(() => ma.rampValue(null, NEW), ma.ConfigError);
+    assert.throws(() => ma.rampValue("{}", NEW), ma.ConfigError);
+});
+
+test("set without --ramp still refuses another experiment id", async () => {
+    const client = new FakeClient(templateWith(config(GAME + "50", "50")));
+    await assert.rejects(ma.commandSet(client, { ...RAMP_ARGS, ramp: false }, NEW), /--ramp/);
+    assert.equal(client.puts.length, 0);
+});
+
+test("enable and disable keep bucketing_experiment_id", () => {
+    const ramped = ma.rampValue(config(GAME + "50", "50"), NEW);
+    assert.equal(JSON.parse(ma.disabledValue(ramped)).bucketing_experiment_id, GAME + "50");
+});
+
+test("rejects an invalid bucketing_experiment_id", () => {
+    for (const bad of ["50", "null", '""', '"acme_blockpuzzle-20261016"']) {
+        const text = '{"experiment_id":"' + GAME + '90","metica_percentage":90,"enabled":true,' +
+            '"bucketing_experiment_id":' + bad + "}";
+        assert.throws(() => ma.validateConfig(text), /bucketing_experiment_id/, bad);
+    }
+});
+
+test("command line rejects --ramp with --new-experiment", () => {
+    const argv = ["set", "--project", "p", "--studio", "acme", "--game", "blockpuzzle", "--percentage", "90"];
+    assert.equal(ma.parseCommandLine([...argv, "--ramp"]).ramp, true);
+    assert.throws(() => ma.parseCommandLine([...argv, "--ramp", "--new-experiment"]), ma.UsageError);
+});

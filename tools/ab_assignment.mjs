@@ -483,6 +483,21 @@ export function validateConfig(text) {
         throw new ConfigError('the percentage segment of experiment_id "' + experimentId +
             '" does not equal metica_percentage ' + percentage.toString());
     }
+
+    if (root.has("bucketing_experiment_id")) {
+        const bucketingExperimentId = root.get("bucketing_experiment_id");
+        if (typeof bucketingExperimentId !== "string") {
+            throw new ConfigError("bucketing_experiment_id is not a string");
+        }
+        try {
+            parseExperimentId(bucketingExperimentId);
+        } catch (error) {
+            if (!(error instanceof ConfigError)) {
+                throw error;
+            }
+            throw new ConfigError("bucketing_experiment_id is invalid: " + error.message);
+        }
+    }
     return root;
 }
 
@@ -1050,6 +1065,20 @@ export function newValueForSet(args) {
     return buildValue(experimentId, basisPoints, args.enabled);
 }
 
+// Returns the new value with the buckets of the published experiment, so a percentage change moves only the
+// devices between the old and the new share. A chain of ramps keeps the buckets of the first experiment.
+export function rampValue(oldValue, newValue) {
+    if (oldValue === null) {
+        throw new ConfigError("--ramp needs a published value to keep the buckets of");
+    }
+    const old = validateConfig(oldValue);
+    const ramped = JSON.parse(newValue);
+    ramped.bucketing_experiment_id = old.get("bucketing_experiment_id") ?? old.get("experiment_id");
+    const text = JSON.stringify(ramped);
+    validateConfig(text);
+    return text;
+}
+
 // True if the new value has another experiment_id. An old value that is not a JSON object counts as a change.
 export function experimentIdChanges(oldValue, newValue) {
     let old;
@@ -1149,7 +1178,13 @@ export async function publish(client, name, condition, makeValue, dryRun, yes) {
     }
     console.log(diff);
     if (oldValue !== null && experimentIdChanges(oldValue, value)) {
-        console.log("Note: experiment_id changes. Every device is assigned again under the new id.");
+        const bucketingExperimentId = JSON.parse(value).bucketing_experiment_id;
+        if (bucketingExperimentId === undefined) {
+            console.log("Note: experiment_id changes. Every device is assigned again under the new id.");
+        } else {
+            console.log("Note: experiment_id changes. Devices keep their bucket from " + bucketingExperimentId +
+                "; only devices between the old and the new share change group.");
+        }
     }
     if (condition === null && parameter !== null && parameter.conditionalValues &&
         Object.keys(parameter.conditionalValues).length > 0) {
@@ -1176,13 +1211,17 @@ export async function publish(client, name, condition, makeValue, dryRun, yes) {
 
 export async function commandSet(client, args, value) {
     async function makeValue(old) {
+        if (args.ramp) {
+            return rampValue(old, value);
+        }
         if (!args.newExperiment) {
             const inUse = await experimentIdInUse(client, args, old);
             const newId = JSON.parse(value).experiment_id;
             if (inUse !== null && inUse !== newId) {
                 throw new ConfigError("this would publish experiment_id " + newId + ", but devices use " + inUse +
                     ". A new experiment_id assigns every device again. Use enable or disable to keep " + inUse +
-                    ", or pass --new-experiment to start a new experiment.");
+                    ", pass --ramp to change the percentage and keep each device's bucket, or pass " +
+                    "--new-experiment to start a new experiment.");
             }
         }
         return value;
@@ -1286,6 +1325,8 @@ options for set:
   --enabled            route the Metica group to Metica (default)
   --disabled           kill switch on
   --new-experiment     allow a new experiment_id (assigns every device again)
+  --ramp               allow a new experiment_id that keeps each device's bucket, so a higher percentage
+                       only moves Baseline devices to Metica (library 2.4.0 or later on the device)
 
 See README.md.`;
 
@@ -1308,6 +1349,7 @@ const SET_OPTIONS = {
     enabled: { type: "boolean" },
     disabled: { type: "boolean" },
     "new-experiment": { type: "boolean" },
+    ramp: { type: "boolean" },
 };
 const TOGGLE_OPTIONS = {
     "experiment-id": { type: "string" },
@@ -1354,6 +1396,9 @@ export function parseCommandLine(argv) {
     if (values.enabled && values.disabled) {
         throw new UsageError("argument --disabled: not allowed with argument --enabled");
     }
+    if (values.ramp && values["new-experiment"]) {
+        throw new UsageError("argument --ramp: not allowed with argument --new-experiment");
+    }
     return {
         command: command,
         project: values.project,
@@ -1368,6 +1413,7 @@ export function parseCommandLine(argv) {
         date: values.date ?? null,
         experimentId: values["experiment-id"] ?? null,
         newExperiment: values["new-experiment"] ?? false,
+        ramp: values.ramp ?? false,
         enabled: !values.disabled,
     };
 }
