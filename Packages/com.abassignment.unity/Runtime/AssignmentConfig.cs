@@ -11,6 +11,7 @@ namespace AB.Assignment {
         public const string ExperimentIdField = "experiment_id";
         public const string MeticaPercentageField = "metica_percentage";
         public const string EnabledField = "enabled";
+        public const string BucketingExperimentIdField = "bucketing_experiment_id";
 
         // <game-applovin-id>-<YYYYMMDD>-<canonical percentage>. \z, not $, so a trailing newline is rejected.
         private static readonly Regex ExperimentIdPattern = new Regex(
@@ -18,11 +19,19 @@ namespace AB.Assignment {
             RegexOptions.CultureInvariant);
 
         public string ExperimentId { get; }
+
+        /// <summary>
+        /// The experiment id that salts the bucket. It is <see cref="ExperimentId"/> unless the config names an
+        /// earlier experiment to keep its buckets across a percentage change.
+        /// </summary>
+        public string BucketingExperimentId { get; }
         public int MeticaPercentageBasisPoints { get; }
         public bool Enabled { get; }
 
-        private AssignmentConfig(string experimentId, int meticaPercentageBasisPoints, bool enabled) {
+        private AssignmentConfig(string experimentId, string bucketingExperimentId, int meticaPercentageBasisPoints,
+            bool enabled) {
             ExperimentId = experimentId;
+            BucketingExperimentId = bucketingExperimentId;
             MeticaPercentageBasisPoints = meticaPercentageBasisPoints;
             Enabled = enabled;
         }
@@ -84,7 +93,20 @@ namespace AB.Assignment {
                 return false;
             }
 
-            config = new AssignmentConfig(experimentId, percentageBasisPoints, enabled);
+            string bucketingExperimentId = experimentId;
+            if (fields.TryGetValue(BucketingExperimentIdField, out object bucketingValue)) {
+                if (!(bucketingValue is string bucketingId)) {
+                    error = BucketingExperimentIdField + " is not a string";
+                    return false;
+                }
+                if (!TryParseExperimentId(bucketingId, out _, out string bucketingError)) {
+                    error = BucketingExperimentIdField + " is invalid: " + bucketingError;
+                    return false;
+                }
+                bucketingExperimentId = bucketingId;
+            }
+
+            config = new AssignmentConfig(experimentId, bucketingExperimentId, percentageBasisPoints, enabled);
             error = null;
             return true;
         }

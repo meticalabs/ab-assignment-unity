@@ -7,7 +7,7 @@
   "required": ["experiment_id", "metica_percentage", "enabled"],
   "properties": {
     "experiment_id": {
-      "description": "Format <studio>_<game>-<datestamp>-<metica_percentage>. Game segment: <studio>_<game>, lower case [a-z0-9._], 1-64 chars, no '-'. Datestamp: a real UTC calendar date YYYYMMDD. Percentage segment: canonical form (no leading zeros, no trailing decimal zeros, at most 2 decimals) and equal to metica_percentage. Also the hash salt, so one id always means one percentage and is never reused with another.",
+      "description": "Format <studio>_<game>-<datestamp>-<metica_percentage>. Game segment: <studio>_<game>, lower case [a-z0-9._], 1-64 chars, no '-'. Datestamp: a real UTC calendar date YYYYMMDD. Percentage segment: canonical form (no leading zeros, no trailing decimal zeros, at most 2 decimals) and equal to metica_percentage. Also the hash salt unless bucketing_experiment_id is set. One id always means one percentage and is never reused with another.",
       "type": "string",
       "maxLength": 79,
       "pattern": "^[a-z0-9._]{1,64}-[0-9]{8}-(100|[1-9]?[0-9](\\.[0-9]?[1-9])?)$",
@@ -25,6 +25,12 @@
     "enabled": {
       "description": "Kill switch. false: from each device's next session after it caches the value, no device routes ads to Metica. The assigned group and labels do not change. May change under the same experiment_id.",
       "type": "boolean"
+    },
+    "bucketing_experiment_id": {
+      "description": "Optional. The hash salt instead of experiment_id: the id of an earlier experiment whose buckets this one keeps, so a percentage change moves only the devices between the old and the new share. Same format as experiment_id. Library 2.3.0 and earlier ignore it and assign every device again under the new experiment_id.",
+      "type": "string",
+      "maxLength": 79,
+      "pattern": "^[a-z0-9._]{1,64}-[0-9]{8}-(100|[1-9]?[0-9](\\.[0-9]?[1-9])?)$"
     }
   },
   "additionalProperties": true,
