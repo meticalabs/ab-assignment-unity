@@ -694,6 +694,43 @@ test("enable and disable keep bucketing_experiment_id", () => {
     assert.equal(JSON.parse(ma.disabledValue(ramped)).bucketing_experiment_id, GAME + "50");
 });
 
+const RAMPED = ma.rampValue(config(GAME + "50", "50"), NEW);
+const NEW_ID = "acme_blockpuzzle-20261101-90";
+
+test("set under the published experiment id keeps bucketing_experiment_id", async () => {
+    for (const enabled of ["true", "false"]) {
+        const client = new FakeClient(templateWith(RAMPED));
+        await runQuietly(ma.commandSet, client, { ...RAMP_ARGS, ramp: false }, config(NEW_ID, "90", enabled));
+        const published = JSON.parse(client.puts.length === 0 ? RAMPED : publishedValue(client));
+        assert.equal(published.bucketing_experiment_id, GAME + "50", enabled);
+        assert.equal(published.enabled, enabled === "true");
+    }
+});
+
+function brokenRampedClient() {
+    const current = templateWith(BROKEN);
+    return new FakeClient(current, "etag-1", [current, templateWith(RAMPED)]);
+}
+
+test("set repairs an invalid value and keeps the last valid bucketing_experiment_id", async () => {
+    const client = brokenRampedClient();
+    await runQuietly(ma.commandSet, client, { ...RAMP_ARGS, ramp: false }, NEW);
+    assert.equal(publishedValue(client), RAMPED);
+});
+
+test("disable --experiment-id on an invalid value keeps the last valid bucketing_experiment_id", async () => {
+    const client = brokenRampedClient();
+    await runQuietly(ma.commandDisable, client, { ...TOGGLE_ARGS, experimentId: NEW_ID });
+    assert.equal(publishedValue(client), ma.disabledValue(RAMPED));
+});
+
+test("set --new-experiment under another id does not take bucketing_experiment_id", async () => {
+    const client = new FakeClient(templateWith(RAMPED));
+    const other = config("acme_blockpuzzle-20261201-90", "90");
+    await runQuietly(ma.commandSet, client, { ...RAMP_ARGS, ramp: false, newExperiment: true }, other);
+    assert.equal(publishedValue(client), other);
+});
+
 test("rejects an invalid bucketing_experiment_id", () => {
     for (const bad of ["50", "null", '""', '"acme_blockpuzzle-20261016"']) {
         const text = '{"experiment_id":"' + GAME + '90","metica_percentage":90,"enabled":true,' +

@@ -108,7 +108,7 @@ If `--credentials` is given, `GOOGLE_APPLICATION_CREDENTIALS` is ignored.
 |---|---|
 | `experiment_id` | `<studio>_<game>-<YYYYMMDD>-<pct>`. Also the hash salt that puts each device in a group, so a new id assigns every device again. The date is a label (use the day you publish), not a schedule. |
 | `metica_percentage` | Share of devices in the Metica group, 0 to 100, at most two decimals. Must equal the `<pct>` segment of `experiment_id`. A new percentage therefore needs a new id. |
-| `bucketing_experiment_id` | Optional. The hash salt instead of `experiment_id`: the id of the experiment whose buckets this one keeps. `set --ramp` writes it. |
+| `bucketing_experiment_id` | Optional. The hash salt instead of `experiment_id`: the id of the experiment whose buckets this one keeps. `set --ramp` writes it. `set`, `enable` and `disable` under the same `experiment_id` keep it. |
 | `enabled` | Kill switch. `false`: no device routes ads to Metica. Groups and labels do not change. Can change under the same id. |
 
 Rules the tool checks, the same as the game:

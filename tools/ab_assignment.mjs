@@ -1096,13 +1096,13 @@ export function experimentIdChanges(oldValue, newValue) {
     return old.experiment_id !== JSON.parse(newValue).experiment_id;
 }
 
-// Returns the experiment_id of a valid value, or null for a missing or invalid one.
-function validExperimentId(value) {
+// Returns the fields of a valid value, or null for a missing or invalid one.
+function validConfig(value) {
     if (value === null) {
         return null;
     }
     try {
-        return validateConfig(value).get("experiment_id");
+        return validateConfig(value);
     } catch (error) {
         if (!(error instanceof ConfigError)) {
             throw error;
@@ -1111,10 +1111,10 @@ function validExperimentId(value) {
     }
 }
 
-// Returns the experiment_id of the newest published version with a valid value, or null if there is none.
-// Devices ignore a missing or invalid value and keep their last valid cached config, so this is the id they still
-// use.
-export async function lastValidExperimentId(client, name, condition) {
+// Returns the fields of the newest published version with a valid value, or null if there is none.
+// Devices ignore a missing or invalid value and keep their last valid cached config, so this is the config they
+// still use.
+export async function lastValidConfig(client, name, condition) {
     console.log("The published value is missing or invalid; looking up the last valid one in the version history.");
     let pageToken = null;
     do {
@@ -1122,9 +1122,9 @@ export async function lastValidExperimentId(client, name, condition) {
         for (const version of page.versions ?? []) {
             const [parameter] = findParameter(await client.getVersion(version.versionNumber), name);
             if (parameter !== null) {
-                const experimentId = validExperimentId(currentValue(parameter, condition));
-                if (experimentId !== null) {
-                    return experimentId;
+                const fields = validConfig(currentValue(parameter, condition));
+                if (fields !== null) {
+                    return fields;
                 }
             }
         }
@@ -1133,14 +1133,24 @@ export async function lastValidExperimentId(client, name, condition) {
     return null;
 }
 
-// Returns the experiment_id devices use: the published one, or the last valid one when the published value is
-// missing or invalid.
-async function experimentIdInUse(client, args, oldValue) {
-    const publishedId = validExperimentId(oldValue);
-    if (publishedId !== null) {
-        return publishedId;
+// Returns the config devices use: the published one, or the last valid one when the published value is missing or
+// invalid.
+async function configInUse(client, args, oldValue) {
+    return validConfig(oldValue) ?? lastValidConfig(client, args.parameter, args.condition);
+}
+
+// Returns the value with the bucketing_experiment_id of the config in use when both have the same experiment_id.
+// Without it, a value published again after a ramp would assign every device again under the same experiment_id.
+export function keepBuckets(value, inUse) {
+    const fields = JSON.parse(value);
+    if (inUse === null || inUse.get("experiment_id") !== fields.experiment_id ||
+        !inUse.has("bucketing_experiment_id")) {
+        return value;
     }
-    return lastValidExperimentId(client, args.parameter, args.condition);
+    fields.bucketing_experiment_id = inUse.get("bucketing_experiment_id");
+    const text = JSON.stringify(fields);
+    validateConfig(text);
+    return text;
 }
 
 async function confirm(prompt) {
@@ -1214,17 +1224,16 @@ export async function commandSet(client, args, value) {
         if (args.ramp) {
             return rampValue(old, value);
         }
-        if (!args.newExperiment) {
-            const inUse = await experimentIdInUse(client, args, old);
-            const newId = JSON.parse(value).experiment_id;
-            if (inUse !== null && inUse !== newId) {
-                throw new ConfigError("this would publish experiment_id " + newId + ", but devices use " + inUse +
-                    ". A new experiment_id assigns every device again. Use enable or disable to keep " + inUse +
-                    ", pass --ramp to change the percentage and keep each device's bucket, or pass " +
-                    "--new-experiment to start a new experiment.");
-            }
+        const inUse = await configInUse(client, args, old);
+        const inUseId = inUse?.get("experiment_id") ?? null;
+        const newId = JSON.parse(value).experiment_id;
+        if (!args.newExperiment && inUseId !== null && inUseId !== newId) {
+            throw new ConfigError("this would publish experiment_id " + newId + ", but devices use " + inUseId +
+                ". A new experiment_id assigns every device again. Use enable or disable to keep " + inUseId +
+                ", pass --ramp to change the percentage and keep each device's bucket, or pass " +
+                "--new-experiment to start a new experiment.");
         }
-        return value;
+        return keepBuckets(value, inUse);
     }
 
     return publish(client, args.parameter, args.condition, makeValue, args.dryRun, args.yes);
@@ -1249,7 +1258,8 @@ async function toggleValue(client, args, oldValue, enabled) {
         }
     }
     if (problem !== null) {
-        const lastValidId = await lastValidExperimentId(client, args.parameter, args.condition);
+        const lastValid = await lastValidConfig(client, args.parameter, args.condition);
+        const lastValidId = lastValid?.get("experiment_id") ?? null;
         if (args.experimentId === null) {
             if (lastValidId === null) {
                 throw new TemplateError(problem + " No earlier version has a valid value. Pass --experiment-id " +
@@ -1263,7 +1273,7 @@ async function toggleValue(client, args, oldValue, enabled) {
                 ", the last valid experiment_id, which devices still use. Pass --experiment-id " + lastValidId +
                 ", or --new-experiment to start a new experiment.");
         }
-        return buildValue(args.experimentId, parseExperimentId(args.experimentId), enabled);
+        return keepBuckets(buildValue(args.experimentId, parseExperimentId(args.experimentId), enabled), lastValid);
     }
     if (args.experimentId !== null && args.experimentId !== fields.get("experiment_id")) {
         throw new ConfigError("--experiment-id " + args.experimentId + " is not the published experiment_id " +
