@@ -187,7 +187,7 @@ namespace AB.Assignment {
             _lastSeenUtcDate = _clock.UtcNow.Date;
             AssignmentLog.Info("Group " + result.Label + ", route " + RouteText(result.RunMetica) +
                                ", experiment \"" + result.ExperimentId + "\", source \"" + result.ConfigSource +
-                               "\", bucket " + result.Bucket + ", user " + result.UserId);
+                               "\", bucket " + result.Bucket + ", user " + AssignmentLog.Id(result.UserId));
             if (!_sender.IsConfigured) {
                 AssignmentLog.Warning("ABAssignment.Initialize has not been called yet; events are queued until it is.");
             }
@@ -353,8 +353,8 @@ namespace AB.Assignment {
                     return;
                 }
                 _providerUserId = providerUserId;
-                AssignmentLog.Info("Provider user id " + providerUserId + " reported; sending " + AssignmentEvent +
-                                   " with it.");
+                AssignmentLog.Info("Provider user id " + AssignmentLog.Id(providerUserId) + " reported; sending " +
+                                   AssignmentEvent + " with it.");
                 EmitAssignment();
                 return;
             }
@@ -364,10 +364,10 @@ namespace AB.Assignment {
             _lastSeenUtcDate = _clock.UtcNow.Date;
             string providerText = "not known yet";
             if (providerUserId != null) {
-                providerText = providerUserId;
+                providerText = AssignmentLog.Id(providerUserId);
             }
             AssignmentLog.Info("Client-managed group " + _current.Label + ", experiment \"" + experiment +
-                               "\", provider user " + providerText + ", user " + _userId);
+                               "\", provider user " + providerText + ", user " + AssignmentLog.Id(_userId));
             if (!_sender.IsConfigured) {
                 AssignmentLog.Warning("ABAssignment.Initialize has not been called yet; events are queued until it is.");
             }

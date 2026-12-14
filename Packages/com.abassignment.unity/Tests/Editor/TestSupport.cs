@@ -157,7 +157,9 @@ namespace AB.Assignment.Tests {
         protected string AppVersion;
         protected List<string> Errors;
         protected List<string> Warnings;
+        protected List<string> Infos;
         private Action<LogType, string> _previousHandler;
+        private bool _previousShowIds;
 
         [SetUp]
         public void SetUpBase() {
@@ -169,13 +171,17 @@ namespace AB.Assignment.Tests {
             AppVersion = Version;
             Errors = new List<string>();
             Warnings = new List<string>();
+            Infos = new List<string>();
             _previousHandler = AssignmentLog.Handler;
+            _previousShowIds = AssignmentLog.ShowIds;
             AssignmentLog.Handler = (type, message) => {
                 lock (Errors) {
                     if (type == LogType.Error) {
                         Errors.Add(message);
                     } else if (type == LogType.Warning) {
                         Warnings.Add(message);
+                    } else {
+                        Infos.Add(message);
                     }
                 }
             };
@@ -184,6 +190,7 @@ namespace AB.Assignment.Tests {
         [TearDown]
         public void TearDownBase() {
             AssignmentLog.Handler = _previousHandler;
+            AssignmentLog.ShowIds = _previousShowIds;
             ABAssignment.ResetForTests(new FakeStore(), new FakeClock(Start), new FakeTransport(), Android, Version);
         }
 

@@ -91,16 +91,20 @@ namespace AB.Assignment {
             }
             string body = BuildBody(batch, _appId, _platform, _consentStatus());
             if (_platform == null) {
-                AssignmentLog.Info("Not sent on this platform: " + body);
+                if (AssignmentLog.ShowIds) {
+                    AssignmentLog.Info("Not sent on this platform: " + body);
+                } else {
+                    AssignmentLog.Info("Not sent on this platform: " + batch.Count + " event(s).");
+                }
                 _queue.Remove(ids);
                 TrySend();
                 return;
             }
             Host host = _hosts[_hostIndex];
             string url = BuildUrl(host, _appId, batch[0].UserId, _platform);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            AssignmentLog.Info("POST " + url + " " + body);
-#endif
+            if (AssignmentLog.ShowIds) {
+                AssignmentLog.Info("POST " + url + " " + body);
+            }
             _inFlight = true;
             try {
                 _transport.Post(url, _apiKey, body, response => OnResponse(host, ids, batch.Count, response));

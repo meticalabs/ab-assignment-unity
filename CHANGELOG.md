@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Release builds no longer write the generated user id or the provider user id to the device log; they appear as `(hidden)`. On platforms other than Android and iOS, release builds log the number of discarded events instead of the request body. Development builds and the Editor log as before.
+
 ## [2.3.0] - 2026-12-04
 
 Every event carries the game's app version again, so assignment events can be split by build (MET-18633).

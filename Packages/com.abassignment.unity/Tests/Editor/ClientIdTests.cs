@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -20,6 +21,37 @@ namespace AB.Assignment.Tests {
         private void NewClientManagedProcess() {
             NewProcess();
             ABAssignment.SetAssignmentMode(AssignmentMode.ClientManaged);
+        }
+
+        // ---- log lines ----
+
+        [Test]
+        public void ReleaseLogsHideTheUserIdAndTheProviderUserId() {
+            AssignmentLog.ShowIds = false;
+            SetUserId("stable-user-7");
+            NewClientManagedProcess();
+            ABAssignment.ReportClientAssignment(Group.Metica, null);
+            ABAssignment.ReportClientAssignment(Group.Metica, ProviderId);
+            StartSessionCached(ConfigA());
+            Platform = null;
+            StartSession();
+
+            Assert.IsTrue(Infos.Any(m => m.Contains("Client-managed group")));
+            Assert.IsTrue(Infos.Any(m => m.Contains("Provider user id (hidden) reported")));
+            Assert.IsTrue(Infos.Any(m => m.Contains("Group ") && m.Contains("user (hidden)")));
+            Assert.IsTrue(Infos.Any(m => m.Contains("Not sent on this platform: 1 event(s).")));
+            List<string> all = Infos.Concat(Warnings).Concat(Errors).ToList();
+            Assert.IsFalse(all.Any(m => m.Contains("stable-user-7")), "no generated user id in release logs");
+            Assert.IsFalse(all.Any(m => m.Contains(ProviderId)), "no provider user id in release logs");
+        }
+
+        [Test]
+        public void DevelopmentLogsShowTheIds() {
+            AssignmentLog.ShowIds = true;
+            SetUserId("stable-user-7");
+            NewClientManagedProcess();
+            ABAssignment.ReportClientAssignment(Group.Metica, ProviderId);
+            Assert.IsTrue(Infos.Any(m => m.Contains("provider user " + ProviderId + ", user stable-user-7")));
         }
 
         // ---- ReportCustomId: upliftCustomIdMapping ----
