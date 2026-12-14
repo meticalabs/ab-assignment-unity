@@ -357,6 +357,7 @@ test("validates then publishes with etag", async () => {
     assert.equal(sent.parameterGroups.Metica.parameters[NAME].defaultValue.value, NEW);
     assert.deepEqual(sent.version, { description: "Set metica_assignment with ab_assignment.mjs" });
     assert.ok(out.includes("experiment_id changes"));
+    assert.ok(!out.includes("Unity library 2.4.0"));
     assert.ok(out.includes("version 43"));
 });
 
@@ -669,7 +670,22 @@ test("ramp keeps the buckets of the published experiment", async () => {
     assert.equal(publishedValue(client), '{"experiment_id":"acme_blockpuzzle-20261101-90","metica_percentage":90,' +
         '"enabled":true,"bucketing_experiment_id":"acme_blockpuzzle-20261016-50"}');
     assert.ok(out.includes("Devices keep their bucket from acme_blockpuzzle-20261016-50"));
+    assert.ok(out.includes("Warning: only builds with the Unity library 2.4.0 or later keep their bucket."));
     assert.ok(!out.includes("Every device is assigned again"));
+});
+
+test("ramp refuses another game", async () => {
+    const client = new FakeClient(templateWith(config(GAME + "50", "50")));
+    await assert.rejects(runQuietly(ma.commandSet, client, RAMP_ARGS, config("acme_otherpuzzle-20261101-90", "90")),
+        { name: "ConfigError", message: /acme_otherpuzzle-20261101-90 .* acme_blockpuzzle-20261016-50[\s\S]*same game/ });
+    assert.deepEqual(client.puts, []);
+});
+
+test("ramp refuses the same percentage", async () => {
+    const client = new FakeClient(templateWith(config(GAME + "50", "50")));
+    await assert.rejects(runQuietly(ma.commandSet, client, RAMP_ARGS, config("acme_blockpuzzle-20261101-50", "50")),
+        { name: "ConfigError", message: /another percentage[\s\S]*enable or disable/ });
+    assert.deepEqual(client.puts, []);
 });
 
 test("a second ramp keeps the buckets of the first experiment", () => {

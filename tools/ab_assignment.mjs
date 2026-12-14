@@ -1073,7 +1073,17 @@ export function rampValue(oldValue, newValue) {
     }
     const old = validateConfig(oldValue);
     const ramped = JSON.parse(newValue);
-    ramped.bucketing_experiment_id = old.get("bucketing_experiment_id") ?? old.get("experiment_id");
+    const oldId = old.get("experiment_id");
+    const newId = ramped.experiment_id;
+    if (newId.split("-")[0] !== oldId.split("-")[0]) {
+        throw new ConfigError("experiment_id " + newId + " is for another game than the published " + oldId +
+            ". --ramp only changes the percentage of the same game.");
+    }
+    if (parseExperimentId(newId) === parseExperimentId(oldId)) {
+        throw new ConfigError("--ramp needs another percentage, but " + newId + " has the same metica_percentage " +
+            "as the published " + oldId + ". Use enable or disable to keep " + oldId + ".");
+    }
+    ramped.bucketing_experiment_id = old.get("bucketing_experiment_id") ?? oldId;
     const text = JSON.stringify(ramped);
     validateConfig(text);
     return text;
@@ -1194,6 +1204,9 @@ export async function publish(client, name, condition, makeValue, dryRun, yes) {
         } else {
             console.log("Note: experiment_id changes. Devices keep their bucket from " + bucketingExperimentId +
                 "; only devices between the old and the new share change group.");
+            console.log("Warning: only builds with the Unity library 2.4.0 or later keep their bucket. Builds on an " +
+                "older Unity library, and builds on the Android and iOS libraries, assign every device again under " +
+                "the new id.");
         }
     }
     if (condition === null && parameter !== null && parameter.conditionalValues &&
