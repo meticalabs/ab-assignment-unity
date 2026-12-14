@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -198,8 +199,8 @@ namespace AB.Assignment.Tests {
             ABAssignment.AddCustomUserId("long", new string('x', 250));
             ABAssignment.AddCustomUserId("player", "p-1");
             Assert.AreEqual("player=p-1", Assignments()[2].Payload["custom_user_ids"]);
-            Assert.IsTrue(Errors.Exists(m => m.Contains("custom_user_ids is limited to 200 characters") &&
-                                             m.Contains("the ids of long")));
+            Assert.IsTrue(Errors.Contains("[ABAssignment] Custom user id \"long\" was left out of custom_user_ids: " +
+                                          "it does not fit in 200 characters with the other ids."));
         }
 
         [Test]
@@ -218,7 +219,42 @@ namespace AB.Assignment.Tests {
             string[] pairs = sent.Split(',');
             CollectionAssert.IsSubsetOf(pairs, added, "every sent pair is a whole added pair");
             CollectionAssert.AreEqual(added.GetRange(0, pairs.Length), pairs, "sorted by source, the first ones that fit");
-            Assert.IsTrue(Errors.Exists(m => m.Contains("source11")));
+            Assert.IsTrue(Errors.Exists(m => m.Contains("\"source11\"")));
+        }
+
+        [TestCase("x", 198, "a", TestName = "Exactly 200 characters is kept")]
+        [TestCase("x", 199, "", TestName = "201 characters is left out")]
+        [TestCase("=", 66, "a", TestName = "Escaped characters count after escaping (200)")]
+        [TestCase("=", 67, "", TestName = "Escaped characters count after escaping (203)")]
+        public void CustomUserIdsLengthBoundary(string character, int count, string kept) {
+            var omitted = new List<string>();
+            string encoded = AssignmentEngine.EncodeCustomIds(
+                new Dictionary<string, string> { { "a", string.Concat(Enumerable.Repeat(character, count)) } }, omitted);
+            if (kept == "a") {
+                Assert.AreEqual(200, encoded.Length);
+                CollectionAssert.IsEmpty(omitted);
+            } else {
+                Assert.AreEqual("", encoded);
+                CollectionAssert.AreEqual(new[] { "a" }, omitted);
+            }
+        }
+
+        [Test]
+        public void CustomUserIdsCountTheSeparatorAndKeepLaterPairsThatFit() {
+            var omitted = new List<string>();
+            string encoded = AssignmentEngine.EncodeCustomIds(new Dictionary<string, string> {
+                { "a", new string('x', 98) }, { "b", new string('y', 98) }
+            }, omitted);
+            Assert.AreEqual("a=" + new string('x', 98), encoded, "100 + 1 + 100 is 201");
+            CollectionAssert.AreEqual(new[] { "b" }, omitted);
+
+            omitted.Clear();
+            encoded = AssignmentEngine.EncodeCustomIds(new Dictionary<string, string> {
+                { "a", new string('x', 150) }, { "b", new string('y', 60) }, { "c", new string('z', 45) }
+            }, omitted);
+            Assert.AreEqual("a=" + new string('x', 150) + ",c=" + new string('z', 45), encoded);
+            Assert.AreEqual(200, encoded.Length);
+            CollectionAssert.AreEqual(new[] { "b" }, omitted);
         }
 
         [Test]

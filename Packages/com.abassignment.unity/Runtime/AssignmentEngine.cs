@@ -802,10 +802,10 @@ namespace AB.Assignment {
             payload["activity_date_utc"] = date;
             var omittedSources = new List<string>();
             string customIds = EncodeCustomIds(LoadCustomIds(), omittedSources);
-            if (omittedSources.Count > 0) {
-                AssignmentLog.Error("custom_user_ids is limited to " + EventValidation.MaxStringLength +
-                                    " characters; the ids of " + string.Join(", ", omittedSources) +
-                                    " were left out of " + AssignmentEvent + " instead of being cut.");
+            // One line per source, with the same text as the Android and iOS libraries.
+            foreach (string source in omittedSources) {
+                AssignmentLog.Error("Custom user id \"" + source + "\" was left out of custom_user_ids: it does not fit in " +
+                                    EventValidation.MaxStringLength + " characters with the other ids.");
             }
             if (customIds.Length > 0) {
                 payload["custom_user_ids"] = customIds;

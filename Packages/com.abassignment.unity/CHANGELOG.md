@@ -5,7 +5,7 @@
 - No log line contains the generated user id, the provider user id, a game-supplied id or a request body, in any build. The group and client-assignment lines leave the ids out, and the per-request line in the Editor and development builds shows the host, the number of events and their names. Same texts as the iOS library. Use `EventLogged` to see an event's fields.
 - A valid remote value now decides the session even when saving it to PlayerPrefs throws; the failure is logged as an error. Before, the exception left the value unused, so a kill switch (`"enabled": false`) received before the group was needed did not apply and the session used the older cached value.
 - If reading the stored event queue throws at session start, the session no longer writes the queue, so the stored events are kept and sent in a later session. This session's events are still sent, but are not stored. Before, the first new event overwrote the stored queue and its events were lost.
-- `custom_user_ids` (the `AddCustomUserId` pairs) never cuts an id. When the pairs do not fit in 200 characters, the pairs that do not fit are left out whole and an error names their sources. Before, the string was cut at 200 characters with `...[truncated]`, which could send a partial id.
+- `custom_user_ids` (the `AddCustomUserId` pairs) never cuts an id. When the pairs do not fit in 200 characters, the pairs that do not fit are left out whole, with one error per source, worded as in the Android and iOS libraries. Before, the string was cut at 200 characters with `...[truncated]`, which could send a partial id.
 
 ## [2.3.0] - 2026-12-04
 
