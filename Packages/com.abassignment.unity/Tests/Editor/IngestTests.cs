@@ -423,6 +423,33 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void ASameAppDomainChangeSendsTheQueuedEventsToTheNewHost() {
+            Transport.AutoStatus = null;
+            NewBareProcess();
+            ABAssignment.Initialize(new ABAssignmentOptions(AppId, ApiKey) { CustomDomain = "events.example.com" });
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.FetchFailed, null, "offline");
+            string eventId = (string)Transport.Last.Events[0]["eventId"];
+            StringAssert.StartsWith("https://events.example.com/ingest/v1/events?appId=testApp&", Transport.Last.Url);
+            Transport.Last.Fail();
+
+            Transport.Requests.Clear();
+            NewBareProcess();
+            ABAssignment.Initialize(new ABAssignmentOptions(AppId, ApiKey) { CustomDomain = "http://localhost:8080" });
+            StringAssert.StartsWith("http://localhost:8080/ingest/v1/events?appId=testApp&", Transport.Last.Url);
+            Assert.AreEqual(eventId, (string)Transport.Last.Events[0]["eventId"], "the same event, on the new host");
+            Transport.Last.Fail();
+
+            Transport.AutoStatus = 202;
+            Transport.Requests.Clear();
+            NewBareProcess();
+            ABAssignment.Initialize(new ABAssignmentOptions(AppId, ApiKey));
+            StringAssert.StartsWith(ProdEvents + "?appId=testApp&", Transport.Requests[0].Url);
+            Assert.AreEqual(eventId, (string)Transport.Requests[0].Events[0]["eventId"]);
+            Assert.AreEqual(0, StoredQueue().Count);
+            CollectionAssert.IsEmpty(Errors);
+        }
+
+        [Test]
         public void AFailedQueueReadKeepsTheStoredEventsForTheNextSession() {
             Transport.AutoStatus = 503;
             StartSessionCached(ConfigA());
