@@ -76,8 +76,10 @@ Deadlines are checked every frame by the library, so they fire only while the ap
 | `session_id` | payload | new per cold start |
 | `eventId` | event | new per event, the same on every retry |
 | `experiment_id` | payload | from the Firebase value; client-managed: the game's optional label, else empty |
-| `custom_id` | `upliftCustomIdMapping` | as passed to `ReportCustomId`; not stored |
-| `provider_user_id` | client-managed `upliftAssignment` | as passed to `ReportClientAssignment`; left out until the game passes one; kept for the session only |
+| `custom_id` | `upliftCustomIdMapping` | as passed to `ReportCustomId`; stored only in the queued event |
+| `provider_user_id` | client-managed `upliftAssignment` | as passed to `ReportClientAssignment`; left out until the game passes one; kept in memory for the session, and stored only in the queued events |
+
+A queued event is stored on the device (`metica_assignment_queue_v1`) with its `userId` and payload, including any of the ids above, until ingestion accepts it or rejects it for good, or the full queue pushes it out (see [Delivery to Metica](#delivery-to-metica)). A device that stays offline keeps its last 100 events.
 
 `assignment_user_id` repeats the event `userId` inside the payload of `upliftCustomIdMapping` and client-managed `upliftAssignment`, next to the game-supplied id. None of these ids are derived from one another. Game-supplied ids are sent as given whatever `consent_status` is, so games must not pass personal data such as email addresses; an opaque or hashed id is fine.
 
@@ -92,7 +94,7 @@ Deadlines are checked every frame by the library, so they fire only while the ap
   "session_id":"<session>","activity_date_utc":"2026-10-16","consent_status":"unknown"}}
 ```
 
-- Main thread; any time: before or after `Initialize` (queued), before or after the group is decided, in both modes. It never decides the group, never stores the id and never changes the generated id.
+- Main thread; any time: before or after `Initialize` (queued), before or after the group is decided, in both modes. It never decides the group and never changes the generated id. The id is stored only in the queued event, until it is sent.
 - `customId`: not null or blank (whitespace only), at most 200 characters; sent as given, never trimmed or cut. `source`: null means none (the field is left out); otherwise the same rules. An invalid call, an off-thread call, or a session whose generated id could not be loaded is logged as an error and sends nothing.
 - The same `(customId, source)` pair is sent once per session; a different pair sends another event. A new session sends it again.
 - Automatic mode: ad revenue is matched to the group through the user id MAX holds. A game with its own stable id gives that id to the Metica SDK (`MeticaInitConfig`) and to MAX (`MaxSdk.SetUserId`); the match then goes through this mapping, so report exactly that string, on every launch. A game without one gives both `ABAssignment.UserId` and the match is direct; a mapping is then only a link to another id. The `AddCustomUserId` pairs in `custom_user_ids` link another id to `ABAssignment.UserId`; report the id the SDKs carry with this mapping, not with them. In client-managed mode the ad SDK's user id goes in `provider_user_id` through `ReportClientAssignment` (see [Client-managed mode](#client-managed-mode)).
@@ -265,7 +267,7 @@ Every `upliftAssignment` row on its own falls into exactly one of these classes:
 
 ## Persistence (PlayerPrefs)
 
-`metica_assignment_user_id_v1`, `metica_assignment_config_v1` (last valid remote value), `metica_assignment_v1` (first session per experiment, last 8), `metica_assignment_daily_v1`, `metica_assignment_queue_v1`, `metica_assignment_custom_ids_v1`, `metica_assignment_debug_v1`, `metica_assignment_consent_v1` (`granted` / `denied`; absent = unknown).
+`metica_assignment_user_id_v1`, `metica_assignment_config_v1` (last valid remote value), `metica_assignment_v1` (first session per experiment, last 8), `metica_assignment_daily_v1`, `metica_assignment_queue_v1` (events waiting to be sent, with their ids and payloads), `metica_assignment_custom_ids_v1`, `metica_assignment_debug_v1`, `metica_assignment_consent_v1` (`granted` / `denied`; absent = unknown).
 
 ## Test vectors
 

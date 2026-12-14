@@ -422,7 +422,7 @@ ABAssignment.ReportCustomId(yourPlayerId, "login");   // the label is optional
 It sends one `upliftCustomIdMapping` event that pairs your id with `ABAssignment.UserId`.
 Call it at any time, before or after `Initialize` and after ads have started.
 It never changes the group or `ABAssignment.UserId`.
-Call it on every launch: the package does not store the id and sends it once per session.
+Call it on every launch: the package sends the id once per session and keeps it only in the queued event until Metica receives it.
 The id, and the label if you give one, must not be blank and must be at most 200 characters; otherwise the call is ignored with an error log.
 Pass an opaque or hashed id, not an email address or phone number.
 Rules and payload: [package reference](Packages/com.abassignment.unity/README.md#custom-id-mapping).
