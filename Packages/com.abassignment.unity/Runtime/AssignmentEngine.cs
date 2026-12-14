@@ -392,9 +392,11 @@ namespace AB.Assignment {
                     } else if (AssignmentConfig.TryParse(valueOrNull, out AssignmentConfig config, out string invalidReason)) {
                         // A failed save must not stop the value from deciding this session, so a kill switch
                         // received before the group is needed still applies.
+                        bool cached = true;
                         try {
                             CacheConfig(valueOrNull);
                         } catch (Exception e) {
+                            cached = false;
                             AssignmentLog.Error("Saving the remote config failed; it is not cached for later sessions: " + e);
                         }
                         fetchStatus = "success";
@@ -402,7 +404,7 @@ namespace AB.Assignment {
                             _remoteThisSession = config;
                             AssignmentLog.Info("Remote config \"" + config.ExperimentId +
                                                "\" received before the group was needed; it applies to this session.");
-                        } else {
+                        } else if (cached) {
                             AssignmentLog.Info("Cached remote config \"" + config.ExperimentId +
                                                "\"; the group is already decided, so it applies from the next session.");
                         }

@@ -305,6 +305,18 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void AFailedSaveAfterTheGroupIsDecidedIsNotLoggedAsCached() {
+            AssignmentResult first = StartSessionCached(ConfigA());
+            string stored = Store.Values[AssignmentEngine.ConfigKey];
+            Store.ThrowOnWriteKey = AssignmentEngine.ConfigKey;
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success, ConfigA(false), null);
+            Assert.IsTrue(Errors.Exists(e => e.Contains("Saving the remote config failed")));
+            Assert.IsFalse(Infos.Exists(m => m.Contains("Cached remote config")), "nothing was cached");
+            Assert.AreEqual(stored, Store.Values[AssignmentEngine.ConfigKey]);
+            Assert.AreEqual(first.RunMetica, ABAssignment.Current.RunMetica, "the group stays fixed for the session");
+        }
+
+        [Test]
         public void KillSwitchWinsOverTheDebugOverride() {
             string user = FindUserId(ExperimentA, 5000, Group.Baseline);
             SetUserId(user);
