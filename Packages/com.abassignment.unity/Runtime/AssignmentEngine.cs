@@ -390,7 +390,13 @@ namespace AB.Assignment {
                     if (string.IsNullOrEmpty(valueOrNull)) {
                         fetchStatus = "missing";
                     } else if (AssignmentConfig.TryParse(valueOrNull, out AssignmentConfig config, out string invalidReason)) {
-                        CacheConfig(valueOrNull);
+                        // A failed save must not stop the value from deciding this session, so a kill switch
+                        // received before the group is needed still applies.
+                        try {
+                            CacheConfig(valueOrNull);
+                        } catch (Exception e) {
+                            AssignmentLog.Error("Saving the remote config failed; it is not cached for later sessions: " + e);
+                        }
                         fetchStatus = "success";
                         if (_current == null) {
                             _remoteThisSession = config;

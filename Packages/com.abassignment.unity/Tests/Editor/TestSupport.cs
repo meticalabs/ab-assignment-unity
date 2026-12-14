@@ -12,6 +12,8 @@ namespace AB.Assignment.Tests {
         public bool AccessedFromOtherThread;
         /// <summary>Reading this key throws, to simulate a storage failure.</summary>
         public string ThrowOnKey;
+        /// <summary>Writing this key throws, to simulate a failed save.</summary>
+        public string ThrowOnWriteKey;
 
         public string GetString(string key) {
             CheckThread();
@@ -26,6 +28,9 @@ namespace AB.Assignment.Tests {
 
         public void SetString(string key, string value) {
             CheckThread();
+            if (key == ThrowOnWriteKey) {
+                throw new InvalidOperationException("storage failure");
+            }
             Values[key] = value;
         }
 
