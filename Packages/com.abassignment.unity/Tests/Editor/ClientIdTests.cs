@@ -26,32 +26,26 @@ namespace AB.Assignment.Tests {
         // ---- log lines ----
 
         [Test]
-        public void ReleaseLogsHideTheUserIdAndTheProviderUserId() {
-            AssignmentLog.ShowIds = false;
+        public void LogsNeverContainPlayerIdsOrRequestContents() {
             SetUserId("stable-user-7");
             NewClientManagedProcess();
             ABAssignment.ReportClientAssignment(Group.Metica, null);
             ABAssignment.ReportClientAssignment(Group.Metica, ProviderId);
+            ABAssignment.ReportCustomId("custom-id-9", "login");
             StartSessionCached(ConfigA());
+            ABAssignment.AddCustomUserId("device", "linked-id-3");
             Platform = null;
             StartSession();
 
-            Assert.IsTrue(Infos.Any(m => m.Contains("Client-managed group")));
-            Assert.IsTrue(Infos.Any(m => m.Contains("Provider user id (hidden) reported")));
-            Assert.IsTrue(Infos.Any(m => m.Contains("Group ") && m.Contains("user (hidden)")));
-            Assert.IsTrue(Infos.Any(m => m.Contains("Not sent on this platform: 1 event(s).")));
+            Assert.IsTrue(Infos.Contains("[ABAssignment] Client-managed group metica, experiment \"\", provider user id not known yet"));
+            Assert.IsTrue(Infos.Contains("[ABAssignment] Provider user id reported; sending upliftAssignment with it."));
+            Assert.IsTrue(Infos.Any(m => m.StartsWith("[ABAssignment] Group ", StringComparison.Ordinal) && m.EndsWith("bucket " + ABAssignment.Current.Bucket, StringComparison.Ordinal)));
+            Assert.IsTrue(Infos.Any(m => m.StartsWith("[ABAssignment] POST https://api-global-gateway.prod-eu.metica.com/ingest/v1/events, 1 event(s): ", StringComparison.Ordinal)));
+            Assert.IsTrue(Infos.Contains("[ABAssignment] Not sent on this platform: 1 event(s): upliftAssignment"));
             List<string> all = Infos.Concat(Warnings).Concat(Errors).ToList();
-            Assert.IsFalse(all.Any(m => m.Contains("stable-user-7")), "no generated user id in release logs");
-            Assert.IsFalse(all.Any(m => m.Contains(ProviderId)), "no provider user id in release logs");
-        }
-
-        [Test]
-        public void DevelopmentLogsShowTheIds() {
-            AssignmentLog.ShowIds = true;
-            SetUserId("stable-user-7");
-            NewClientManagedProcess();
-            ABAssignment.ReportClientAssignment(Group.Metica, ProviderId);
-            Assert.IsTrue(Infos.Any(m => m.Contains("provider user " + ProviderId + ", user stable-user-7")));
+            foreach (string id in new[] { "stable-user-7", ProviderId, "custom-id-9", "linked-id-3", "userId=", "customPayload" }) {
+                Assert.IsFalse(all.Any(m => m.Contains(id)), id + " must not be in any log line");
+            }
         }
 
         // ---- ReportCustomId: upliftCustomIdMapping ----

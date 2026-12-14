@@ -320,7 +320,7 @@ The package saves the answer on the device and sends it with every event as `con
 
 ## 4. Check that it works
 
-Run a **development build on a device or emulator**. The Unity Editor and desktop platforms log the events but do not send them. Every package log line starts with `[ABAssignment]`; on Android: `adb logcat -s Unity | grep ABAssignment`.
+Run a **development build on a device or emulator**. The Unity Editor and desktop platforms log the event names but do not send them. Every package log line starts with `[ABAssignment]`; on Android: `adb logcat -s Unity | grep ABAssignment`.
 
 | Check | What you should see |
 |---|---|
@@ -334,7 +334,7 @@ Run a **development build on a device or emulator**. The Unity Editor and deskto
 | `Initialize` missing | `ABAssignment.Initialize has not been called yet; events are queued until it is.` |
 | Ads shown | The placement in your ad logs starts with `metica|` or `baseline|` |
 | Ad revenue has a user id | In AppLovin's user-level revenue report, rows of both groups have a User ID |
-| Client-managed group reported ([client-managed assignment](#client-managed-assignment)) | `Client-managed group metica, experiment "", provider user <your id or "not known yet">, user <ABAssignment.UserId>` |
+| Client-managed group reported ([client-managed assignment](#client-managed-assignment)) | `Client-managed group metica, experiment ""` (with `, provider user id not known yet` when you passed no provider id) |
 
 To test a fresh install on Android: `adb shell pm clear <your.package.name>`. This also creates a new user id, so the device may land in the other group.
 

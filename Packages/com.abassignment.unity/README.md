@@ -200,7 +200,7 @@ The request has the format of a Metica SDK custom event, so the events are store
 - If the app is killed while a request is in flight, the batch is sent again on the next start with the same `eventId`s.
 - If reading the stored queue fails at session start, it is left as it is for a later session; that session's events are sent but not stored.
 - Metica production only: after two sends in a row without an HTTP answer, or one timeout, requests move to `https://relay.prod-eu.metica.com`, as in the SDK. A 5xx from the relay counts as no answer. A custom domain has no relay (see below).
-- Events logged before `Initialize` wait in the queue. In the Unity Editor and on platforms other than Android and iOS, events are logged and discarded instead of sent. Development builds and the Editor log each request body (never the key). Release builds log no player ids: the generated user id and the provider user id appear as `(hidden)`, and no request body is logged.
+- Events logged before `Initialize` wait in the queue. In the Unity Editor and on platforms other than Android and iOS, events are logged and discarded instead of sent. Development builds and the Editor log one line per request with the host, the number of events and their names (never the URL query, the body or the key). No build logs the generated user id, the provider user id, a game-supplied id or a request body; use `EventLogged` to see an event's fields.
 
 #### Custom domain (dedicated clusters)
 

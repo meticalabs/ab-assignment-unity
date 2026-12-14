@@ -56,24 +56,6 @@ namespace AB.Assignment {
         /// <summary>Replaced in tests to capture log lines.</summary>
         internal static Action<LogType, string> Handler = DefaultHandler;
 
-        /// <summary>
-        /// Whether log lines show player ids (the generated user id, the provider user id, request bodies). Off in
-        /// release builds, so these ids do not end up in device logs. Replaced in tests.
-        /// </summary>
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal static bool ShowIds = true;
-#else
-        internal static bool ShowIds = false;
-#endif
-
-        /// <summary>The id when <see cref="ShowIds"/> is on, otherwise "(hidden)".</summary>
-        public static string Id(string id) {
-            if (ShowIds) {
-                return id;
-            }
-            return "(hidden)";
-        }
-
         public static void Info(string message) {
             Handler(LogType.Log, Prefix + message);
         }

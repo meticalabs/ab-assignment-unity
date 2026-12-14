@@ -90,21 +90,19 @@ namespace AB.Assignment {
                 ids.Add(e.EventId);
             }
             string body = BuildBody(batch, _appId, _platform, _consentStatus());
+            // Event names only, in any build: the URL and body carry the user id and game-supplied ids.
+            string summary = batch.Count + " event(s): " + string.Join(", ", batch.ConvertAll(e => e.Name));
             if (_platform == null) {
-                if (AssignmentLog.ShowIds) {
-                    AssignmentLog.Info("Not sent on this platform: " + body);
-                } else {
-                    AssignmentLog.Info("Not sent on this platform: " + batch.Count + " event(s).");
-                }
+                AssignmentLog.Info("Not sent on this platform: " + summary);
                 _queue.Remove(ids);
                 TrySend();
                 return;
             }
             Host host = _hosts[_hostIndex];
             string url = BuildUrl(host, _appId, batch[0].UserId, _platform);
-            if (AssignmentLog.ShowIds) {
-                AssignmentLog.Info("POST " + url + " " + body);
-            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            AssignmentLog.Info("POST " + host.BaseUrl + "/ingest/v1/events, " + summary);
+#endif
             _inFlight = true;
             try {
                 _transport.Post(url, _apiKey, body, response => OnResponse(host, ids, batch.Count, response));

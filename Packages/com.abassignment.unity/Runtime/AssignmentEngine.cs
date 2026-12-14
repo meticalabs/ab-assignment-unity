@@ -186,9 +186,10 @@ namespace AB.Assignment {
             }
             _current = result;
             _lastSeenUtcDate = _clock.UtcNow.Date;
+            // No user id in log lines, in any build: device logs can end up in bug reports and crash tools.
             AssignmentLog.Info("Group " + result.Label + ", route " + RouteText(result.RunMetica) +
                                ", experiment \"" + result.ExperimentId + "\", source \"" + result.ConfigSource +
-                               "\", bucket " + result.Bucket + ", user " + AssignmentLog.Id(result.UserId));
+                               "\", bucket " + result.Bucket);
             if (!_sender.IsConfigured) {
                 AssignmentLog.Warning("ABAssignment.Initialize has not been called yet; events are queued until it is.");
             }
@@ -354,8 +355,7 @@ namespace AB.Assignment {
                     return;
                 }
                 _providerUserId = providerUserId;
-                AssignmentLog.Info("Provider user id " + AssignmentLog.Id(providerUserId) + " reported; sending " +
-                                   AssignmentEvent + " with it.");
+                AssignmentLog.Info("Provider user id reported; sending " + AssignmentEvent + " with it.");
                 EmitAssignment();
                 return;
             }
@@ -363,12 +363,11 @@ namespace AB.Assignment {
             _current = new AssignmentResult(group, group == Group.Metica, true, experiment, 0, -1, _userId, _sessionId,
                 AssignmentResult.SourceClientManaged, false, null);
             _lastSeenUtcDate = _clock.UtcNow.Date;
-            string providerText = "not known yet";
-            if (providerUserId != null) {
-                providerText = AssignmentLog.Id(providerUserId);
+            string message = "Client-managed group " + _current.Label + ", experiment \"" + experiment + "\"";
+            if (providerUserId == null) {
+                message += ", provider user id not known yet";
             }
-            AssignmentLog.Info("Client-managed group " + _current.Label + ", experiment \"" + experiment +
-                               "\", provider user " + providerText + ", user " + AssignmentLog.Id(_userId));
+            AssignmentLog.Info(message);
             if (!_sender.IsConfigured) {
                 AssignmentLog.Warning("ABAssignment.Initialize has not been called yet; events are queued until it is.");
             }

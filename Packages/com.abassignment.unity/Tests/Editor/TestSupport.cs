@@ -164,7 +164,6 @@ namespace AB.Assignment.Tests {
         protected List<string> Warnings;
         protected List<string> Infos;
         private Action<LogType, string> _previousHandler;
-        private bool _previousShowIds;
 
         [SetUp]
         public void SetUpBase() {
@@ -178,7 +177,6 @@ namespace AB.Assignment.Tests {
             Warnings = new List<string>();
             Infos = new List<string>();
             _previousHandler = AssignmentLog.Handler;
-            _previousShowIds = AssignmentLog.ShowIds;
             AssignmentLog.Handler = (type, message) => {
                 lock (Errors) {
                     if (type == LogType.Error) {
@@ -195,7 +193,6 @@ namespace AB.Assignment.Tests {
         [TearDown]
         public void TearDownBase() {
             AssignmentLog.Handler = _previousHandler;
-            AssignmentLog.ShowIds = _previousShowIds;
             ABAssignment.ResetForTests(new FakeStore(), new FakeClock(Start), new FakeTransport(), Android, Version);
         }
 
