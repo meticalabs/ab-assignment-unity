@@ -739,16 +739,29 @@ namespace AB.Assignment {
             return ids;
         }
 
-        /// <summary>source=id pairs, URL-encoded, sorted by source, comma separated. Empty when none.</summary>
-        internal static string EncodeCustomIds(Dictionary<string, string> ids) {
+        /// <summary>
+        /// source=id pairs, URL-encoded, sorted by source, comma separated. Empty when none. At most 200 characters
+        /// (the payload string limit): a pair that does not fit is left out whole and its source is added to
+        /// <paramref name="omittedSources"/>, so no id is ever cut.
+        /// </summary>
+        internal static string EncodeCustomIds(Dictionary<string, string> ids, List<string> omittedSources) {
             var sources = new List<string>(ids.Keys);
             sources.Sort(StringComparer.Ordinal);
             var sb = new StringBuilder();
             foreach (string source in sources) {
+                string pair = Uri.EscapeDataString(source) + "=" + Uri.EscapeDataString(ids[source]);
+                int length = pair.Length;
+                if (sb.Length > 0) {
+                    length++;
+                }
+                if (sb.Length + length > EventValidation.MaxStringLength) {
+                    omittedSources.Add(source);
+                    continue;
+                }
                 if (sb.Length > 0) {
                     sb.Append(',');
                 }
-                sb.Append(Uri.EscapeDataString(source)).Append('=').Append(Uri.EscapeDataString(ids[source]));
+                sb.Append(pair);
             }
             return sb.ToString();
         }
@@ -788,7 +801,13 @@ namespace AB.Assignment {
             payload["config_source"] = r.ConfigSource;
             payload["session_id"] = r.SessionId;
             payload["activity_date_utc"] = date;
-            string customIds = EncodeCustomIds(LoadCustomIds());
+            var omittedSources = new List<string>();
+            string customIds = EncodeCustomIds(LoadCustomIds(), omittedSources);
+            if (omittedSources.Count > 0) {
+                AssignmentLog.Error("custom_user_ids is limited to " + EventValidation.MaxStringLength +
+                                    " characters; the ids of " + string.Join(", ", omittedSources) +
+                                    " were left out of " + AssignmentEvent + " instead of being cut.");
+            }
             if (customIds.Length > 0) {
                 payload["custom_user_ids"] = customIds;
             }

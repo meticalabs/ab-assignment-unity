@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -189,6 +190,35 @@ namespace AB.Assignment.Tests {
             Clock.Advance(TimeSpan.FromDays(1));
             ABAssignment.Tick();
             Assert.AreEqual(expected, Assignments()[4].Payload["custom_user_ids"]);
+        }
+
+        [Test]
+        public void ACustomIdThatDoesNotFitIsLeftOutWholeNeverCut() {
+            StartSessionCached(ConfigA());
+            ABAssignment.AddCustomUserId("long", new string('x', 250));
+            ABAssignment.AddCustomUserId("player", "p-1");
+            Assert.AreEqual("player=p-1", Assignments()[2].Payload["custom_user_ids"]);
+            Assert.IsTrue(Errors.Exists(m => m.Contains("custom_user_ids is limited to 200 characters") &&
+                                             m.Contains("the ids of long")));
+        }
+
+        [Test]
+        public void CustomIdsBeyondTwoHundredCharactersKeepEveryIncludedPairWhole() {
+            StartSessionCached(ConfigA());
+            var added = new List<string>();
+            for (int i = 0; i < 12; i++) {
+                string source = "source" + i.ToString("D2");
+                string id = "player-id-" + i;
+                ABAssignment.AddCustomUserId(source, id);
+                added.Add(source + "=" + id);
+            }
+            string sent = (string)Assignments()[Assignments().Count - 1].Payload["custom_user_ids"];
+            Assert.LessOrEqual(sent.Length, EventValidation.MaxStringLength);
+            StringAssert.DoesNotEndWith(EventValidation.TruncationSuffix, sent);
+            string[] pairs = sent.Split(',');
+            CollectionAssert.IsSubsetOf(pairs, added, "every sent pair is a whole added pair");
+            CollectionAssert.AreEqual(added.GetRange(0, pairs.Length), pairs, "sorted by source, the first ones that fit");
+            Assert.IsTrue(Errors.Exists(m => m.Contains("source11")));
         }
 
         [Test]
