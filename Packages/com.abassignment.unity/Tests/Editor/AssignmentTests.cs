@@ -236,6 +236,9 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(a.Bucket, b.Bucket);
             Assert.IsTrue(b.IsNewAssignment);
             Assert.AreEqual(ExperimentB, Assignments()[1].Payload["experiment_id"]);
+            Assert.AreEqual("cached_remote", Assignments()[1].Payload["config_source"]);
+            Assert.AreEqual(ExperimentA, Assignments()[1].Payload["bucketing_experiment_id"]);
+            Assert.AreEqual((long)Bucketing.Bucket(ExperimentA, user), Assignments()[1].Payload["bucket"]);
         }
 
         [Test]

@@ -87,6 +87,7 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(ABAssignment.UserId, (string)e["userId"], "the id the game gives the Metica SDK");
             Assert.AreEqual("metica", (string)e["customPayload"]["group"]);
             Assert.AreEqual(JTokenType.Float, e["customPayload"]["metica_percentage"].Type);
+            Assert.AreEqual(JTokenType.Integer, e["customPayload"]["bucket"].Type);
             Assert.AreEqual("unknown", (string)e["customPayload"]["consent_status"]);
         }
 

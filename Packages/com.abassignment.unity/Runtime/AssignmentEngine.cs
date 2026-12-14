@@ -359,8 +359,8 @@ namespace AB.Assignment {
                 return;
             }
             _providerUserId = providerUserId;
-            _current = new AssignmentResult(group, group == Group.Metica, true, experiment, 0, -1, _userId, _sessionId,
-                AssignmentResult.SourceClientManaged, false, null);
+            _current = new AssignmentResult(group, group == Group.Metica, true, experiment, "", 0, -1, _userId,
+                _sessionId, AssignmentResult.SourceClientManaged, false, null);
             _lastSeenUtcDate = _clock.UtcNow.Date;
             string providerText = "not known yet";
             if (providerUserId != null) {
@@ -593,7 +593,8 @@ namespace AB.Assignment {
             }
             bool isNew = RecordEnrollment(config.ExperimentId);
             return new AssignmentResult(group, runMetica, config.Enabled, config.ExperimentId,
-                config.MeticaPercentageBasisPoints, bucket, _userId, _sessionId, source, isNew, null);
+                config.BucketingExperimentId, config.MeticaPercentageBasisPoints, bucket, _userId, _sessionId, source,
+                isNew, null);
         }
 
         private void WarnIfDebugOverrideIgnored() {
@@ -775,6 +776,8 @@ namespace AB.Assignment {
                 payload["assignment_user_id"] = r.UserId;
             } else if (r.Group != Group.Unassigned) {
                 payload["metica_percentage"] = PercentageValue(r.MeticaPercentageBasisPoints);
+                payload["bucketing_experiment_id"] = r.BucketingExperimentId;
+                payload["bucket"] = (long)r.Bucket;
             }
             // remote_this_session / cached_remote when assigned; unassigned_waiting / unassigned_error when not;
             // client_managed when the game reported the group.

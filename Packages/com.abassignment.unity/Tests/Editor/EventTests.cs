@@ -27,7 +27,9 @@ namespace AB.Assignment.Tests {
             Assert.IsFalse(e.Payload.ContainsKey("custom_user_ids"));
             Assert.IsFalse(e.Payload.ContainsKey("error"));
             Assert.IsFalse(e.Payload.ContainsKey("user_id"), "the SDK adds the user id");
-            Assert.IsFalse(e.Payload.ContainsKey("bucket"));
+            Assert.AreEqual(ExperimentA, e.Payload["bucketing_experiment_id"], "experiment_id when the value has none");
+            Assert.IsInstanceOf<long>(e.Payload["bucket"]);
+            Assert.AreEqual((long)Bucketing.Bucket(ExperimentA, user), e.Payload["bucket"]);
         }
 
         [Test]
@@ -55,6 +57,8 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual("unassigned_waiting", waiting.Payload["config_source"]);
             Assert.IsFalse(string.IsNullOrEmpty((string)waiting.Payload["error"]));
             Assert.IsFalse(waiting.Payload.ContainsKey("metica_percentage"));
+            Assert.IsFalse(waiting.Payload.ContainsKey("bucketing_experiment_id"));
+            Assert.IsFalse(waiting.Payload.ContainsKey("bucket"));
             // Next session the value arrives before the group is needed: assigned from it.
             StartSession(ConfigA());
             AssertAssignedFrom(Assignments()[1], "remote_this_session");
@@ -74,6 +78,7 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual("unassigned", failed.Payload["group"]);
             Assert.AreEqual("unassigned_error", failed.Payload["config_source"]);
             Assert.IsFalse(string.IsNullOrEmpty((string)failed.Payload["error"]));
+            Assert.IsFalse(failed.Payload.ContainsKey("bucket"));
         }
 
         private static void AssertAssignedFrom(SentEvent e, string configSource) {

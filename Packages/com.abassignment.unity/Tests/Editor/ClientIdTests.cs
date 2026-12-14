@@ -171,6 +171,8 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(userId, e.Payload["assignment_user_id"]);
             Assert.AreEqual("2026-10-16", e.Payload["activity_date_utc"]);
             Assert.IsFalse(e.Payload.ContainsKey("metica_percentage"));
+            Assert.IsFalse(e.Payload.ContainsKey("bucketing_experiment_id"));
+            Assert.IsFalse(e.Payload.ContainsKey("bucket"));
             Assert.IsFalse(e.Payload.ContainsKey("error"));
 
             JObject sent = SentNamed("upliftAssignment")[0];
