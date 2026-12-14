@@ -4,6 +4,7 @@
 
 - Release builds no longer write the generated user id or the provider user id to the device log; they appear as `(hidden)`. On platforms other than Android and iOS, release builds log the number of discarded events instead of the request body. Development builds and the Editor log as before.
 - A valid remote value now decides the session even when saving it to PlayerPrefs throws; the failure is logged as an error. Before, the exception left the value unused, so a kill switch (`"enabled": false`) received before the group was needed did not apply and the session used the older cached value.
+- If reading the stored event queue throws at session start, the session no longer writes the queue, so the stored events are kept and sent in a later session. This session's events are still sent, but are not stored. Before, the first new event overwrote the stored queue and its events were lost.
 
 ## [2.3.0] - 2026-12-04
 

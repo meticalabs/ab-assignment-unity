@@ -423,6 +423,29 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void AFailedQueueReadKeepsTheStoredEventsForTheNextSession() {
+            Transport.AutoStatus = 503;
+            StartSessionCached(ConfigA());
+            string storedEventId = (string)Transport.Last.Events[0]["eventId"];
+            string stored = Store.Values[EventQueue.StoreKey];
+
+            Transport.AutoStatus = 202;
+            Transport.Requests.Clear();
+            Store.ThrowOnKey = EventQueue.StoreKey;
+            StartSession();
+            Assert.IsTrue(Errors.Any(m => m.Contains("Loading the stored event queue failed")));
+            Assert.AreEqual(1, Transport.Requests.Count, "this session's event is still sent");
+            Assert.AreNotEqual(storedEventId, (string)Transport.Last.Events[0]["eventId"]);
+            Assert.AreEqual(stored, Store.Values[EventQueue.StoreKey], "the stored queue is not overwritten");
+
+            Store.ThrowOnKey = null;
+            Transport.Requests.Clear();
+            NewProcess();
+            Assert.IsTrue(Transport.AllEvents().Any(e => (string)e["eventId"] == storedEventId));
+            Assert.AreEqual(0, StoredQueue().Count);
+        }
+
+        [Test]
         public void QueueStoredByTheOldVersionIsSent() {
             Store.Values[EventQueue.StoreKey] =
                 "[{\"name\":\"upliftConfigFetch\",\"payload\":{\"rc_received\":false,\"fetch_status\":\"timeout\"," +
