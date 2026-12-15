@@ -12,6 +12,8 @@ namespace AB.Assignment.Tests {
         public bool AccessedFromOtherThread;
         /// <summary>Reading this key throws, to simulate a storage failure.</summary>
         public string ThrowOnKey;
+        /// <summary>Writing this key throws, to simulate a failed save.</summary>
+        public string ThrowOnWriteKey;
 
         public string GetString(string key) {
             CheckThread();
@@ -26,6 +28,9 @@ namespace AB.Assignment.Tests {
 
         public void SetString(string key, string value) {
             CheckThread();
+            if (key == ThrowOnWriteKey) {
+                throw new InvalidOperationException("storage failure");
+            }
             Values[key] = value;
         }
 
@@ -157,6 +162,7 @@ namespace AB.Assignment.Tests {
         protected string AppVersion;
         protected List<string> Errors;
         protected List<string> Warnings;
+        protected List<string> Infos;
         private Action<LogType, string> _previousHandler;
 
         [SetUp]
@@ -169,6 +175,7 @@ namespace AB.Assignment.Tests {
             AppVersion = Version;
             Errors = new List<string>();
             Warnings = new List<string>();
+            Infos = new List<string>();
             _previousHandler = AssignmentLog.Handler;
             AssignmentLog.Handler = (type, message) => {
                 lock (Errors) {
@@ -176,6 +183,8 @@ namespace AB.Assignment.Tests {
                         Errors.Add(message);
                     } else if (type == LogType.Warning) {
                         Warnings.Add(message);
+                    } else {
+                        Infos.Add(message);
                     }
                 }
             };

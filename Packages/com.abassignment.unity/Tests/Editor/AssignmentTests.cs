@@ -291,6 +291,32 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void KillSwitchAppliesInTheSameSessionWhenSavingTheConfigFails() {
+            SetUserId(FindUserId(ExperimentA, 5000, Group.Metica));
+            CacheConfig(ConfigA());
+            Store.ThrowOnWriteKey = AssignmentEngine.ConfigKey;
+            AssignmentResult result = StartSession(ConfigA(false));
+            Assert.AreEqual(Group.Metica, result.Group);
+            Assert.AreEqual(AssignmentResult.SourceRemoteThisSession, result.ConfigSource);
+            Assert.IsFalse(result.RunMetica, "the kill switch received this session applies");
+            Assert.IsTrue(Errors.Exists(e => e.Contains("Saving the remote config failed")));
+            Assert.AreEqual(1, ConfigFetches().Count);
+            Assert.AreEqual("success", ConfigFetches()[0].Payload["fetch_status"]);
+        }
+
+        [Test]
+        public void AFailedSaveAfterTheGroupIsDecidedIsNotLoggedAsCached() {
+            AssignmentResult first = StartSessionCached(ConfigA());
+            string stored = Store.Values[AssignmentEngine.ConfigKey];
+            Store.ThrowOnWriteKey = AssignmentEngine.ConfigKey;
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success, ConfigA(false), null);
+            Assert.IsTrue(Errors.Exists(e => e.Contains("Saving the remote config failed")));
+            Assert.IsFalse(Infos.Exists(m => m.Contains("Cached remote config")), "nothing was cached");
+            Assert.AreEqual(stored, Store.Values[AssignmentEngine.ConfigKey]);
+            Assert.AreEqual(first.RunMetica, ABAssignment.Current.RunMetica, "the group stays fixed for the session");
+        }
+
+        [Test]
         public void KillSwitchWinsOverTheDebugOverride() {
             string user = FindUserId(ExperimentA, 5000, Group.Baseline);
             SetUserId(user);

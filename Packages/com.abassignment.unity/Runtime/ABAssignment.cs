@@ -111,7 +111,8 @@ namespace AB.Assignment {
         /// <summary>
         /// Links a game-provided id (for example a login id) to the generated user id. Main thread; any time. Never
         /// changes the group, the bucket or the generated id. A new or changed pair sends one extra upliftAssignment;
-        /// every daily upliftAssignment carries all pairs. The pairs are persisted and sent only once the group is
+        /// every daily upliftAssignment carries the pairs in custom_user_ids, at most 200 characters: a pair that does
+        /// not fit is left out whole with an error, never cut. The pairs are persisted and sent only once the group is
         /// decided. To send a mapping at once, without deciding the group, use <see cref="ReportCustomId"/>.
         /// </summary>
         public static void AddCustomUserId(string source, string id) {

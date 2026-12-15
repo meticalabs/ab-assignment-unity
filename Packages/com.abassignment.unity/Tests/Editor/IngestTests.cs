@@ -423,6 +423,56 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void ASameAppDomainChangeSendsTheQueuedEventsToTheNewHost() {
+            Transport.AutoStatus = null;
+            NewBareProcess();
+            ABAssignment.Initialize(new ABAssignmentOptions(AppId, ApiKey) { CustomDomain = "events.example.com" });
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.FetchFailed, null, "offline");
+            string eventId = (string)Transport.Last.Events[0]["eventId"];
+            StringAssert.StartsWith("https://events.example.com/ingest/v1/events?appId=testApp&", Transport.Last.Url);
+            Transport.Last.Fail();
+
+            Transport.Requests.Clear();
+            NewBareProcess();
+            ABAssignment.Initialize(new ABAssignmentOptions(AppId, ApiKey) { CustomDomain = "http://localhost:8080" });
+            StringAssert.StartsWith("http://localhost:8080/ingest/v1/events?appId=testApp&", Transport.Last.Url);
+            Assert.AreEqual(eventId, (string)Transport.Last.Events[0]["eventId"], "the same event, on the new host");
+            Transport.Last.Fail();
+
+            Transport.AutoStatus = 202;
+            Transport.Requests.Clear();
+            NewBareProcess();
+            ABAssignment.Initialize(new ABAssignmentOptions(AppId, ApiKey));
+            StringAssert.StartsWith(ProdEvents + "?appId=testApp&", Transport.Requests[0].Url);
+            Assert.AreEqual(eventId, (string)Transport.Requests[0].Events[0]["eventId"]);
+            Assert.AreEqual(0, StoredQueue().Count);
+            CollectionAssert.IsEmpty(Errors);
+        }
+
+        [Test]
+        public void AFailedQueueReadKeepsTheStoredEventsForTheNextSession() {
+            Transport.AutoStatus = 503;
+            StartSessionCached(ConfigA());
+            string storedEventId = (string)Transport.Last.Events[0]["eventId"];
+            string stored = Store.Values[EventQueue.StoreKey];
+
+            Transport.AutoStatus = 202;
+            Transport.Requests.Clear();
+            Store.ThrowOnKey = EventQueue.StoreKey;
+            StartSession();
+            Assert.IsTrue(Errors.Any(m => m.Contains("Loading the stored event queue failed")));
+            Assert.AreEqual(1, Transport.Requests.Count, "this session's event is still sent");
+            Assert.AreNotEqual(storedEventId, (string)Transport.Last.Events[0]["eventId"]);
+            Assert.AreEqual(stored, Store.Values[EventQueue.StoreKey], "the stored queue is not overwritten");
+
+            Store.ThrowOnKey = null;
+            Transport.Requests.Clear();
+            NewProcess();
+            Assert.IsTrue(Transport.AllEvents().Any(e => (string)e["eventId"] == storedEventId));
+            Assert.AreEqual(0, StoredQueue().Count);
+        }
+
+        [Test]
         public void QueueStoredByTheOldVersionIsSent() {
             Store.Values[EventQueue.StoreKey] =
                 "[{\"name\":\"upliftConfigFetch\",\"payload\":{\"rc_received\":false,\"fetch_status\":\"timeout\"," +

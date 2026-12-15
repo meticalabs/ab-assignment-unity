@@ -38,6 +38,9 @@ namespace AB.Assignment {
 
         private readonly IKeyValueStore _store;
         private readonly List<QueuedEvent> _events = new List<QueuedEvent>();
+        // Reading the stored queue threw this session. Nothing is written then, so the events stored by earlier
+        // sessions are not overwritten and load in the next session.
+        private bool _readFailed;
 
         public EventQueue(IKeyValueStore store) {
             _store = store;
@@ -52,7 +55,13 @@ namespace AB.Assignment {
         /// </summary>
         public void Load(Action<QueuedEvent> completeOldEvent) {
             _events.Clear();
-            string stored = _store.GetString(StoreKey);
+            string stored;
+            try {
+                stored = _store.GetString(StoreKey);
+            } catch (Exception) {
+                _readFailed = true;
+                throw;
+            }
             if (string.IsNullOrEmpty(stored)) {
                 return;
             }
@@ -126,6 +135,9 @@ namespace AB.Assignment {
         }
 
         private void Persist() {
+            if (_readFailed) {
+                return;
+            }
             var items = new List<object>(_events.Count);
             foreach (QueuedEvent e in _events) {
                 items.Add(new Dictionary<string, object> {

@@ -61,7 +61,7 @@ The library always sends its events to Metica ingestion itself (see [Delivery to
 
 | Event | When | Fields |
 |---|---|---|
-| `upliftAssignment` | once per session when the group is decided (client-managed: when the game reports it); after that on a new UTC day while in the foreground or on resume, once per experiment and day; when a custom id is added or changed with `AddCustomUserId`; client-managed: when the provider user id becomes known or changes | `experiment_id`, `group`, `metica_route`, `metica_percentage` (always a double, e.g. `50.0`; not when unassigned or client-managed), `config_source` (`remote_this_session`, `cached_remote`, `unassigned_waiting`, `unassigned_error`, `client_managed`), `session_id`, `activity_date_utc`, `custom_user_ids` (when any; `source=id` pairs, URL-encoded, sorted, comma separated), `error` (only when unassigned, never empty), `assignment_user_id` and `provider_user_id` (client-managed only; `provider_user_id` once known) |
+| `upliftAssignment` | once per session when the group is decided (client-managed: when the game reports it); after that on a new UTC day while in the foreground or on resume, once per experiment and day; when a custom id is added or changed with `AddCustomUserId`; client-managed: when the provider user id becomes known or changes | `experiment_id`, `group`, `metica_route`, `metica_percentage` (always a double, e.g. `50.0`; not when unassigned or client-managed), `config_source` (`remote_this_session`, `cached_remote`, `unassigned_waiting`, `unassigned_error`, `client_managed`), `session_id`, `activity_date_utc`, `custom_user_ids` (when any; `source=id` pairs, URL-encoded, sorted, comma separated; at most 200 characters, and a pair that does not fit is left out whole, with an error log, never cut), `error` (only when unassigned, never empty), `assignment_user_id` and `provider_user_id` (client-managed only; `provider_user_id` once known) |
 | `upliftConfigFetch` | once per cold start when the game reports the fetch, or after 10 s with `timeout`; at most one more if a result arrives after the timeout | `rc_received`, `fetch_status` (`success`, `invalid`, `missing`, `fetch_failed`, `activation_failed`, `timeout`), `fetch_latency_ms`, `session_id`, `activity_date_utc`, `error` (when given or invalid) |
 | `upliftAdsInit` | when the game reports a terminal stage; `pending_timeout` 30 s after `Started` without one, then at most one more; after `skipped_low_memory`, one later `Started` plus its outcome (or `pending_timeout`) is sent as a second row, once per session | `session_id`, `experiment_id`, `group`, `network`, `outcome` (`success`, `failed`, `pending_timeout`, `skipped_low_memory`), `elapsed_ms`, `activity_date_utc`, `metica_internal_group` and `forced_holdout` (success only, when given), `error` (failed only) |
 | `upliftCustomIdMapping` | when the game calls `ReportCustomId`, once per distinct pair per session | `assignment_user_id`, `custom_id`, `custom_id_source` (when given), `session_id`, `activity_date_utc` |
@@ -76,8 +76,10 @@ Deadlines are checked every frame by the library, so they fire only while the ap
 | `session_id` | payload | new per cold start |
 | `eventId` | event | new per event, the same on every retry |
 | `experiment_id` | payload | from the Firebase value; client-managed: the game's optional label, else empty |
-| `custom_id` | `upliftCustomIdMapping` | as passed to `ReportCustomId`; not stored |
-| `provider_user_id` | client-managed `upliftAssignment` | as passed to `ReportClientAssignment`; left out until the game passes one; kept for the session only |
+| `custom_id` | `upliftCustomIdMapping` | as passed to `ReportCustomId`; stored only in the queued event |
+| `provider_user_id` | client-managed `upliftAssignment` | as passed to `ReportClientAssignment`; left out until the game passes one; kept in memory for the session, and stored only in the queued events |
+
+A queued event is stored on the device (`metica_assignment_queue_v1`) with its `userId` and payload, including any of the ids above, until ingestion accepts it or rejects it for good, or the full queue pushes it out (see [Delivery to Metica](#delivery-to-metica)). A device that stays offline keeps its last 100 events.
 
 `assignment_user_id` repeats the event `userId` inside the payload of `upliftCustomIdMapping` and client-managed `upliftAssignment`, next to the game-supplied id. None of these ids are derived from one another. Game-supplied ids are sent as given whatever `consent_status` is, so games must not pass personal data such as email addresses; an opaque or hashed id is fine.
 
@@ -92,11 +94,11 @@ Deadlines are checked every frame by the library, so they fire only while the ap
   "session_id":"<session>","activity_date_utc":"2026-10-16","consent_status":"unknown"}}
 ```
 
-- Main thread; any time: before or after `Initialize` (queued), before or after the group is decided, in both modes. It never decides the group, never stores the id and never changes the generated id.
+- Main thread; any time: before or after `Initialize` (queued), before or after the group is decided, in both modes. It never decides the group and never changes the generated id. The id is stored only in the queued event, until it is sent.
 - `customId`: not null or blank (whitespace only), at most 200 characters; sent as given, never trimmed or cut. `source`: null means none (the field is left out); otherwise the same rules. An invalid call, an off-thread call, or a session whose generated id could not be loaded is logged as an error and sends nothing.
 - The same `(customId, source)` pair is sent once per session; a different pair sends another event. A new session sends it again.
 - Automatic mode: ad revenue is matched to the group through the user id MAX holds. A game with its own stable id gives that id to the Metica SDK (`MeticaInitConfig`) and to MAX (`MaxSdk.SetUserId`); the match then goes through this mapping, so report exactly that string, on every launch. A game without one gives both `ABAssignment.UserId` and the match is direct; a mapping is then only a link to another id. The `AddCustomUserId` pairs in `custom_user_ids` link another id to `ABAssignment.UserId`; report the id the SDKs carry with this mapping, not with them. In client-managed mode the ad SDK's user id goes in `provider_user_id` through `ReportClientAssignment` (see [Client-managed mode](#client-managed-mode)).
-- `AddCustomUserId` is unchanged: it persists the pair (`metica_assignment_custom_ids_v1`) and adds all pairs to every `upliftAssignment` in `custom_user_ids`, and sends nothing before the group is decided. The two do not share state.
+- `AddCustomUserId` is unchanged: it persists the pair (`metica_assignment_custom_ids_v1`) and adds the pairs to every `upliftAssignment` in `custom_user_ids`, and sends nothing before the group is decided. `custom_user_ids` holds at most 200 characters; a pair that does not fit is left out whole, with an error log, never cut. The two do not share state.
 
 ### Client-managed mode
 
@@ -193,11 +195,12 @@ The request has the format of a Metica SDK custom event, so the events are store
 
 - `POST https://api-global-gateway.prod-eu.metica.com/ingest/v1/events?appId=<appId>&userId=<userId>&platform=android|ios`, headers `Content-Type: application/json` and `X-API-KEY: <apiKey>`.
 - Body `{"events":[...]}`, at most 10 events per request.
-- Ingestion answers `202` before it validates the body, so the library applies the SDK's rules before queueing: event name camelCase letters only, flat payload of at most 100 keys, no nested objects or arrays, finite numbers. Strings longer than 200 characters are cut to 200, ending in `...[truncated]`. An event that breaks a rule is logged as an error and not sent.
+- Ingestion answers `202` before it validates the body, so the library applies the SDK's rules before queueing: event name camelCase letters only, flat payload of at most 100 keys, no nested objects or arrays, finite numbers. Strings longer than 200 characters are cut to 200, ending in `...[truncated]` (`custom_user_ids` drops whole pairs instead, see the table above). An event that breaks a rule is logged as an error and not sent.
 - One request at a time, oldest events first. An event leaves the persisted queue (`metica_assignment_queue_v1`, at most 100 events, oldest dropped first) only when ingestion answers 2xx, or a 4xx other than 408 and 429; a 401/403 (wrong key) or other 4xx is logged as an error and the batch is dropped, as the SDK does. Network errors, timeouts (20 s), 408, 429 and 5xx keep the batch (logged at Info) and retry after `2^n` seconds with 50–100 % jitter, at most 5 minutes. The queue is also sent when the app goes to the background or loses focus.
 - If the app is killed while a request is in flight, the batch is sent again on the next start with the same `eventId`s.
+- If reading the stored queue fails at session start, it is left as it is for a later session; that session's events are sent but not stored.
 - Metica production only: after two sends in a row without an HTTP answer, or one timeout, requests move to `https://relay.prod-eu.metica.com`, as in the SDK. A 5xx from the relay counts as no answer. A custom domain has no relay (see below).
-- Events logged before `Initialize` wait in the queue. In the Unity Editor and on platforms other than Android and iOS, events are logged and discarded instead of sent. Development builds log each request body (never the key).
+- Events logged before `Initialize` wait in the queue. In the Unity Editor and on platforms other than Android and iOS, events are logged and discarded instead of sent. Development builds and the Editor log one line per request with the host, the number of events and their names (never the URL query, the body or the key). The library's own assignment and request log lines never contain the generated user id, the provider user id, a game-supplied id or a request body, in any build; use `EventLogged` to see an event's fields. Exception and transport error texts are logged as received and are not filtered.
 
 #### Custom domain (dedicated clusters)
 
@@ -265,7 +268,7 @@ Every `upliftAssignment` row on its own falls into exactly one of these classes:
 
 ## Persistence (PlayerPrefs)
 
-`metica_assignment_user_id_v1`, `metica_assignment_config_v1` (last valid remote value), `metica_assignment_v1` (first session per experiment, last 8), `metica_assignment_daily_v1`, `metica_assignment_queue_v1`, `metica_assignment_custom_ids_v1`, `metica_assignment_debug_v1`, `metica_assignment_consent_v1` (`granted` / `denied`; absent = unknown).
+`metica_assignment_user_id_v1`, `metica_assignment_config_v1` (last valid remote value), `metica_assignment_v1` (first session per experiment, last 8), `metica_assignment_daily_v1`, `metica_assignment_queue_v1` (events waiting to be sent, with their ids and payloads), `metica_assignment_custom_ids_v1`, `metica_assignment_debug_v1`, `metica_assignment_consent_v1` (`granted` / `denied`; absent = unknown).
 
 ## Test vectors
 
