@@ -561,10 +561,11 @@ namespace AB.Assignment {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (group.HasValue) {
                 _store.SetString(DebugKey, Labels.For(group.Value));
-                AssignmentLog.Info("Debug override set to " + Labels.For(group.Value) + "; it applies from the next session.");
+                AssignmentLog.Info("Debug override set to " + Labels.For(group.Value) +
+                                   "; it applies the next time the group is decided.");
             } else {
                 _store.DeleteKey(DebugKey);
-                AssignmentLog.Info("Debug override cleared; this applies from the next session.");
+                AssignmentLog.Info("Debug override cleared; this applies the next time the group is decided.");
             }
             _store.Save();
 #else
