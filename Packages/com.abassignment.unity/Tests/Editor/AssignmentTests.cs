@@ -246,6 +246,7 @@ namespace AB.Assignment.Tests {
             string user = FindRampUserId(Group.Baseline, Group.Metica);
             SetUserId(user);
             AssignmentResult a = StartSession(ConfigA());
+            Assert.AreEqual(Group.Baseline, a.Group);
             ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success,
                 RampConfig(ExperimentB, "90", ExperimentA, enabled: false), null);
 
@@ -275,6 +276,7 @@ namespace AB.Assignment.Tests {
             string user = FindRampUserId(before, after);
             SetUserId(user);
             AssignmentResult a = StartSession(ConfigA());
+            Assert.AreEqual(before, a.Group);
             ABAssignment.SetDebugOverride(forced);
             ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success, RampConfig(ExperimentB, "90", ExperimentA), null);
 

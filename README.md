@@ -362,7 +362,7 @@ Then **Window › General › Test Runner › EditMode** and run `AB.Assignment.
 | Stop Metica ads for everyone | Publish the same value with `"enabled": false`, or `node ab_assignment.mjs disable --project <id>` |
 | Turn Metica ads back on | Publish the same value with `"enabled": true`, or `node ab_assignment.mjs enable --project <id>` |
 | Change the percentage and split all players again | Publish a new `experiment_id` with today's date and the new percentage (with the tool: `set ... --new-experiment`). |
-| Change the percentage and keep players in their group | Publish a new `experiment_id` with today's date and the new percentage, plus `"bucketing_experiment_id"` set to the published value's `bucketing_experiment_id`, or to the published `experiment_id` if the value has none (first change) (with the tool: `set ... --ramp`). A higher percentage only moves Baseline players to Metica. Needs library 2.4.0 or later: players on an older build are split again. |
+| Change the percentage and keep players in their group | Publish a new `experiment_id` with today's date and the new percentage, plus `"bucketing_experiment_id"` set to the published value's `bucketing_experiment_id`, or to the published `experiment_id` if the value has none (first change) (with the tool: `set ... --ramp`). A higher percentage only moves Baseline players to Metica. Needs library 2.4.0 or later: players on a build with library 2.3.0 or earlier are split again. |
 
 - With `enabled: false` every device runs your own ad code. Groups and labels stay the same, so the data stays comparable.
 - A new value applies on the device's next launch (or in the current session, if it arrives before ads start). Expect a few days until all active players have it.
