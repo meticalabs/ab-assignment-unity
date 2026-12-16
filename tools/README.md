@@ -106,7 +106,7 @@ If `--credentials` is given, `GOOGLE_APPLICATION_CREDENTIALS` is ignored.
 
 | Field | Meaning |
 |---|---|
-| `experiment_id` | `<studio>_<game>-<YYYYMMDD>-<pct>`. Also the hash salt that puts each device in a group, so a new id assigns every device again. The date is a label (use the day you publish), not a schedule. |
+| `experiment_id` | `<studio>_<game>-<YYYYMMDD>-<pct>`. Also the hash salt that puts each device in a group, unless `bucketing_experiment_id` is set: a new id without that field assigns every device again. The date is a label (use the day you publish), not a schedule. |
 | `metica_percentage` | Share of devices in the Metica group, 0 to 100, at most two decimals. Must equal the `<pct>` segment of `experiment_id`. A new percentage therefore needs a new id. |
 | `bucketing_experiment_id` | Optional. The hash salt instead of `experiment_id`: the id of the experiment whose buckets this one keeps. `set --ramp` writes it. `set`, `enable` and `disable` under the same `experiment_id` keep it. |
 | `enabled` | Kill switch. `false`: no device routes ads to Metica. Groups and labels do not change. Can change under the same id. |
@@ -116,10 +116,11 @@ Rules the tool checks, the same as the game:
 - `experiment_id` matches `^[a-z0-9._]{1,64}-[0-9]{8}-(100|[1-9]?[0-9](\.[0-9]?[1-9])?)$` (where `$` is the end of the string; a trailing newline is rejected), and the date is a real calendar date.
 - The `<pct>` segment is in canonical form: `50`, `12.5`, `0.05`, `100`; not `050`, `50.0`, `12.50`.
 - The `<pct>` segment equals `metica_percentage` (compared in basis points).
-- All three fields are present with the right types (string, number, boolean). Extra fields are allowed.
+- The three required fields are present with the right types (string, number, boolean). Extra fields are allowed.
+- The optional `bucketing_experiment_id`, when present, is a string that follows the `experiment_id` rules above, except that its `<pct>` segment is not compared with `metica_percentage`.
 - The JSON is strict: no duplicate keys, no `NaN`, no trailing text, at most 64 levels of nesting.
 
-A value that breaks a rule is ignored by every device, which then reports `fetch_status = invalid` and keeps using its last valid cached value (same experiment id, group and `enabled`). The tool refuses to publish such a value.
+A value that breaks a rule is ignored by the device, which then reports `fetch_status = invalid` and keeps using its last valid cached value (same experiment id, group and `enabled`). The tool refuses to publish such a value. One exception: a malformed `bucketing_experiment_id` is rejected only by builds that read the field (Unity library 2.4.0 or later, Android or iOS library 0.1.0 or later); builds on Unity library 2.3.0 or earlier ignore the field and accept the value.
 
 How the game reads it: the game reads the parameter as a string (`ConfigValue.StringValue`) and parses the JSON itself. Firebase's data type does not change what the device receives; the tool sets it to JSON so the console checks the JSON on edits.
 

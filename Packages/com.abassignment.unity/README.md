@@ -314,7 +314,7 @@ One parameter, value type **JSON**, in the Remote Config parameter group "Metica
 There is no schema version and no config version.
 
 **What the client does with a value**
-- A value that breaks any rule (bad JSON, a required field missing or of the wrong type, an id that does not match the pattern, a percentage segment that does not equal `metica_percentage`) is ignored. The device keeps its cached config (or stays unassigned if it has none).
+- A value that breaks any rule (bad JSON, a required field missing or of the wrong type, an id that does not match the pattern, a percentage segment that does not equal `metica_percentage`, a `bucketing_experiment_id` that is not a string or does not match the pattern) is ignored. The device keeps its cached config (or stays unassigned if it has none). Library 2.3.0 and earlier do not check `bucketing_experiment_id`, so they accept a value whose only problem is that field.
 - Unknown extra fields are allowed and ignored.
 - A valid value is cached. It decides this session's group if the group has not been needed yet; otherwise it applies from the next session. Never mid-session.
 
