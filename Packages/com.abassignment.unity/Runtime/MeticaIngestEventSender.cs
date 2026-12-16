@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Text;
 using Newtonsoft.Json;
 
@@ -233,7 +235,14 @@ namespace AB.Assignment {
                 item["customPayload"] = payload;
                 events.Add(item);
             }
-            return JsonConvert.SerializeObject(new Dictionary<string, object> { { "events", events } }, Formatting.None);
+            // JsonSerializer.Create ignores JsonConvert.DefaultSettings, so a game's global settings (a naming strategy
+            // that renames dictionary keys, EscapeNonAscii, indenting) cannot change the body.
+            JsonSerializer serializer = JsonSerializer.Create(new JsonSerializerSettings { Formatting = Formatting.None });
+            var writer = new StringWriter(CultureInfo.InvariantCulture);
+            using (var jsonWriter = new JsonTextWriter(writer)) {
+                serializer.Serialize(jsonWriter, new Dictionary<string, object> { { "events", events } });
+            }
+            return writer.ToString();
         }
 
         /// <summary>The SDK's query encoding: trimmed, RFC 3986 percent-encoding, safe set A-Z a-z 0-9 - _ . *.</summary>
