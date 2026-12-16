@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.4.0] - Unreleased
 
 Keep each device's bucket across a percentage change (ramp).
 
