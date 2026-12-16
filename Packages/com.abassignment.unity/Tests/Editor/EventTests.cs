@@ -231,6 +231,7 @@ namespace AB.Assignment.Tests {
         [TestCase("x", 199, "", TestName = "201 characters is left out")]
         [TestCase("=", 66, "a", TestName = "Escaped characters count after escaping (200)")]
         [TestCase("=", 67, "", TestName = "Escaped characters count after escaping (203)")]
+        [TestCase("x", 70000, "", TestName = "A 70,000-character id is left out (Mono's escaping threw)")]
         public void CustomUserIdsLengthBoundary(string character, int count, string kept) {
             var omitted = new List<string>();
             string encoded = AssignmentEngine.EncodeCustomIds(

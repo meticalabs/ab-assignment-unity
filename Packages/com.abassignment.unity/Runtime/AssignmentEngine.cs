@@ -752,6 +752,12 @@ namespace AB.Assignment {
             sources.Sort(StringComparer.Ordinal);
             var sb = new StringBuilder();
             foreach (string source in sources) {
+                // Escaping never makes a pair shorter, so a pair that is already too long is left out before escaping.
+                // Mono's Uri.EscapeDataString throws for very long text (about 65,000 characters).
+                if (source.Length + 1 + ids[source].Length > EventValidation.MaxStringLength) {
+                    omittedSources.Add(source);
+                    continue;
+                }
                 string pair = Uri.EscapeDataString(source) + "=" + Uri.EscapeDataString(ids[source]);
                 int length = pair.Length;
                 if (sb.Length > 0) {
