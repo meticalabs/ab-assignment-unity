@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+Keep each device's bucket across a percentage change (ramp).
+
+- New optional field `bucketing_experiment_id` in `metica_assignment`: the hash salt in place of `experiment_id`, so a new `experiment_id` with a new percentage keeps every device's bucket and only devices between the old and the new share change group. A higher percentage only moves Baseline devices to Metica. Absent means the salt is `experiment_id`, as before. The field follows the `experiment_id` format rules, except that its percentage segment is not compared with `metica_percentage`; a value whose field is not a string or does not match the format is rejected like any invalid value. 2.3.0 and earlier ignore the field and split every device again.
+- `upliftAssignment` carries `bucketing_experiment_id` (string) and `bucket` (long, 0 to 9999) after `metica_percentage`, for assigned sessions that are not client-managed.
+- Firebase tool: `set --ramp` writes the field from the published value (its own `bucketing_experiment_id`, else its `experiment_id`), and refuses another game's id or an unchanged percentage. `set`, `enable` and `disable` under the same `experiment_id` keep the field. The tool warns that builds on Unity library 2.3.0 or earlier split every device again.
+- A device that updates from 2.3.0 while a value with the field is live hashes the same cached value with the new salt, so its group can change once under the same `experiment_id`.
+
+Runtime fixes:
+
 - The library's own assignment and request log lines no longer contain the generated user id, the provider user id, a game-supplied id or a request body, in any build. Exception and transport error texts are logged as received. The group and client-assignment lines leave the ids out, and the per-request line in the Editor and development builds shows the host, the number of events and their names. Same texts as the iOS library. Use `EventLogged` to see an event's fields.
 - A valid remote value now decides the session even when saving it to PlayerPrefs throws; the failure is logged as an error. Before, the exception left the value unused, so a kill switch (`"enabled": false`) received before the group was needed did not apply and the session used the older cached value.
 - If reading the stored event queue throws at session start, the session no longer writes the queue, so the stored events are kept and sent in a later session. This session's events are still sent, but are not stored. Before, the first new event overwrote the stored queue and its events were lost.
