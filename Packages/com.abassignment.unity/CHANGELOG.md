@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.4.0] - Unreleased
+## [2.4.0] - 2026-12-16
 
 Keep each device's bucket across a percentage change (ramp).
 
@@ -17,6 +17,10 @@ Runtime fixes:
 - The request body no longer depends on the game's global Json.NET settings (`JsonConvert.DefaultSettings`). Before, a naming strategy that renames dictionary keys turned `eventType` into `event_type`, and `EscapeNonAscii` changed the bytes of non-ASCII ids.
 - The `SetDebugOverride` info log now says the override applies the next time the group is decided (in this session if nothing has read `Current` yet), as the iOS library says. Before, it said "from the next session".
 - `custom_user_ids` (the `AddCustomUserId` pairs) never cuts an id. When the pairs do not fit in 200 characters, the pairs that do not fit are left out whole, with one error per source, worded as in the Android and iOS libraries. Before, the string was cut at 200 characters with `...[truncated]`, which could send a partial id.
+- A pair longer than 200 characters before URL encoding is left out of `custom_user_ids` before it is encoded. Before, an id of about 65,000 characters made Mono's `Uri.EscapeDataString` throw.
+- A stored event that cannot be sent (a number nested in an object or array, or a number outside the double range; only edited or damaged storage has one) is dropped with a warning, and the stored queue is written again at once. Before, a nested number was sent as `{"Raw":"1"}`, and an out-of-range number made the stored queue fail to load on every start, so it was never sent.
+- A `\u` escape in a config value needs four hex digits. Before, Mono accepted two hex digits followed by NUL characters, which the Android and iOS libraries reject.
+- The error for a malformed `experiment_id` or `bucketing_experiment_id` names the format `<studio>_<game>-<YYYYMMDD>-<metica_percentage>`, as the tool and the docs do. Before, it said `<game-applovin-id>-<YYYYMMDD>-<metica_percentage>`.
 
 ## [2.3.0] - 2026-12-04
 
