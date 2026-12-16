@@ -755,6 +755,16 @@ test("rejects an invalid bucketing_experiment_id", () => {
     }
 });
 
+test("an invalid bucketing_experiment_id error names that field", () => {
+    const text = (bad) => '{"experiment_id":"' + GAME + '90","metica_percentage":90,"enabled":true,' +
+        '"bucketing_experiment_id":"' + bad + '"}';
+    assert.throws(() => ma.validateConfig(text("acme_blockpuzzle-20261016")),
+        { message: 'bucketing_experiment_id "acme_blockpuzzle-20261016" does not match ' +
+            "<studio>_<game>-<YYYYMMDD>-<metica_percentage>" });
+    assert.throws(() => ma.validateConfig(text("acme_blockpuzzle-20261332-50")),
+        { message: 'bucketing_experiment_id datestamp "20261332" is not a real calendar date' });
+});
+
 test("command line rejects --ramp with --new-experiment", () => {
     const argv = ["set", "--project", "p", "--studio", "acme", "--game", "blockpuzzle", "--percentage", "90"];
     assert.equal(ma.parseCommandLine([...argv, "--ramp"]).ramp, true);

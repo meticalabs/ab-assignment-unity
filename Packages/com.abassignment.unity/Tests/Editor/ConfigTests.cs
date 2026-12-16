@@ -77,6 +77,15 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(9000, config.MeticaPercentageBasisPoints);
         }
 
+        [TestCase("studio_mygame-20261016", "bucketing_experiment_id \"studio_mygame-20261016\" does not match <game-applovin-id>-<YYYYMMDD>-<metica_percentage>")]
+        [TestCase("studio_mygame-20261332-50", "bucketing_experiment_id datestamp \"20261332\" is not a real calendar date")]
+        public void InvalidBucketingExperimentIdErrorNamesTheField(string bucketingId, string expectedError) {
+            string json = "{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true," +
+                          "\"bucketing_experiment_id\":\"" + bucketingId + "\"}";
+            Assert.IsFalse(AssignmentConfig.TryParse(json, out AssignmentConfig config, out string error));
+            Assert.AreEqual(expectedError, error);
+        }
+
         [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":50}", TestName = "bucketing_experiment_id wrong type")]
         [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":null}", TestName = "bucketing_experiment_id null")]
         [TestCase("{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true,\"bucketing_experiment_id\":\"\"}", TestName = "bucketing_experiment_id empty")]

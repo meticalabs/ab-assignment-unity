@@ -431,15 +431,16 @@ function isCalendarDate(datestamp) {
 }
 
 // Checks the experiment id format and returns its percentage segment in basis points.
-export function parseExperimentId(experimentId) {
+// field is the config field that holds the id; the error text names it.
+export function parseExperimentId(experimentId, field = "experiment_id") {
     const match = EXPERIMENT_ID_PATTERN.exec(experimentId);
     if (match === null) {
-        throw new ConfigError('experiment_id "' + experimentId +
+        throw new ConfigError(field + ' "' + experimentId +
             '" does not match <studio>_<game>-<YYYYMMDD>-<metica_percentage>');
     }
     const datestamp = match[1];
     if (!isCalendarDate(datestamp)) {
-        throw new ConfigError('experiment_id datestamp "' + datestamp + '" is not a real calendar date');
+        throw new ConfigError(field + ' datestamp "' + datestamp + '" is not a real calendar date');
     }
     return percentageToBasisPoints(parseDecimal(match[2]), match[2]);
 }
@@ -489,14 +490,7 @@ export function validateConfig(text) {
         if (typeof bucketingExperimentId !== "string") {
             throw new ConfigError("bucketing_experiment_id is not a string");
         }
-        try {
-            parseExperimentId(bucketingExperimentId);
-        } catch (error) {
-            if (!(error instanceof ConfigError)) {
-                throw error;
-            }
-            throw new ConfigError("bucketing_experiment_id is invalid: " + error.message);
-        }
+        parseExperimentId(bucketingExperimentId, "bucketing_experiment_id");
     }
     return root;
 }
