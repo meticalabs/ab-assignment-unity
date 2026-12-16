@@ -20,13 +20,18 @@ namespace AB.Assignment {
             return decimal.TryParse(Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         }
 
-        /// <summary>long for integer literals that fit, double otherwise.</summary>
+        /// <summary>long for integer literals that fit, double otherwise; null when outside the double range.</summary>
         public object ToLongOrDouble() {
             bool isInteger = Raw.IndexOf('.') < 0 && Raw.IndexOf('e') < 0 && Raw.IndexOf('E') < 0;
             if (isInteger && long.TryParse(Raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long l)) {
                 return l;
             }
-            return double.Parse(Raw, NumberStyles.Float, CultureInfo.InvariantCulture);
+            // Mono fails on overflow where .NET Core returns infinity; both mean the value is out of range.
+            if (!double.TryParse(Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ||
+                double.IsInfinity(d)) {
+                return null;
+            }
+            return d;
         }
     }
 
