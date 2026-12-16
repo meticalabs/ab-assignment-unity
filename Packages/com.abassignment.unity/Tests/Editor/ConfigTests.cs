@@ -77,7 +77,7 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(9000, config.MeticaPercentageBasisPoints);
         }
 
-        [TestCase("studio_mygame-20261016", "bucketing_experiment_id \"studio_mygame-20261016\" does not match <game-applovin-id>-<YYYYMMDD>-<metica_percentage>")]
+        [TestCase("studio_mygame-20261016", "bucketing_experiment_id \"studio_mygame-20261016\" does not match <studio>_<game>-<YYYYMMDD>-<metica_percentage>")]
         [TestCase("studio_mygame-20261332-50", "bucketing_experiment_id datestamp \"20261332\" is not a real calendar date")]
         public void InvalidBucketingExperimentIdErrorNamesTheField(string bucketingId, string expectedError) {
             string json = "{\"experiment_id\":\"" + Game + "90\",\"metica_percentage\":90,\"enabled\":true," +
@@ -134,6 +134,17 @@ namespace AB.Assignment.Tests {
             object value = ((JsonNumber)parsed).ToLongOrDouble();
             Assert.IsInstanceOf<double>(value);
             Assert.AreEqual(50.0, value);
+        }
+
+        // Mono's int.TryParse accepted "41" followed by NUL characters as the hex digits of a \u escape.
+        [TestCase("\"\\u41\0\0\"", "invalid \\u escape at position 3")]
+        [TestCase("\"\\u 041\"", "invalid \\u escape at position 3")]
+        [TestCase("\"\\u+041\"", "invalid \\u escape at position 3")]
+        public void UnicodeEscapeNeedsFourHexDigits(string text, string expected) {
+            Assert.IsFalse(Json.TryParse(text, out _, out string error));
+            Assert.AreEqual(expected, error);
+            Assert.IsTrue(Json.TryParse("\"\\u0041\\u00e9\"", out object parsed, out error), error);
+            Assert.AreEqual("A\u00e9", parsed);
         }
 
         [Test]

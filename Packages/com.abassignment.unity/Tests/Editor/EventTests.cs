@@ -231,6 +231,7 @@ namespace AB.Assignment.Tests {
         [TestCase("x", 199, "", TestName = "201 characters is left out")]
         [TestCase("=", 66, "a", TestName = "Escaped characters count after escaping (200)")]
         [TestCase("=", 67, "", TestName = "Escaped characters count after escaping (203)")]
+        [TestCase("x", 70000, "", TestName = "A 70,000-character id is left out (Mono's escaping threw)")]
         public void CustomUserIdsLengthBoundary(string character, int count, string kept) {
             var omitted = new List<string>();
             string encoded = AssignmentEngine.EncodeCustomIds(
@@ -347,6 +348,25 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(2, ConfigFetches().Count);
             Assert.AreEqual("success", ConfigFetches()[1].Payload["fetch_status"]);
             Assert.AreEqual(ExperimentB, StartSession().ExperimentId, "a late valid value is still cached");
+        }
+
+        // The fetch window starts at the first foreground, which is session start in a Unity player. A later pause and
+        // resume does not start it again. Android and iOS: same rule and test.
+        [Test]
+        public void PauseAndResumeDoNotRestartTheFetchWindow() {
+            NewProcess();
+            Assert.IsNotNull(ABAssignment.UserId);
+            Clock.Advance(TimeSpan.FromMilliseconds(5000));
+            ABAssignment.OnApplicationPaused();
+            ABAssignment.OnApplicationResumed();
+            Clock.Advance(TimeSpan.FromMilliseconds(4999));
+            ABAssignment.Tick();
+            Assert.AreEqual(0, ConfigFetches().Count);
+            Clock.Advance(TimeSpan.FromMilliseconds(1));
+            ABAssignment.Tick();
+            Assert.AreEqual(1, ConfigFetches().Count);
+            Assert.AreEqual("timeout", ConfigFetches()[0].Payload["fetch_status"]);
+            Assert.AreEqual(10000L, ConfigFetches()[0].Payload["fetch_latency_ms"]);
         }
 
         [Test]

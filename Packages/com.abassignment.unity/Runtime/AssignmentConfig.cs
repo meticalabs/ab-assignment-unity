@@ -13,7 +13,7 @@ namespace AB.Assignment {
         public const string EnabledField = "enabled";
         public const string BucketingExperimentIdField = "bucketing_experiment_id";
 
-        // <game-applovin-id>-<YYYYMMDD>-<canonical percentage>. \z, not $, so a trailing newline is rejected.
+        // <studio>_<game>-<YYYYMMDD>-<canonical percentage>. \z, not $, so a trailing newline is rejected.
         private static readonly Regex ExperimentIdPattern = new Regex(
             @"^[a-z0-9._]{1,64}-([0-9]{8})-(100|[1-9]?[0-9](?:\.[0-9]?[1-9])?)\z",
             RegexOptions.CultureInvariant);
@@ -120,7 +120,7 @@ namespace AB.Assignment {
             Match match = ExperimentIdPattern.Match(experimentId ?? "");
             if (!match.Success) {
                 error = field + " \"" + experimentId +
-                        "\" does not match <game-applovin-id>-<YYYYMMDD>-<metica_percentage>";
+                        "\" does not match <studio>_<game>-<YYYYMMDD>-<metica_percentage>";
                 return false;
             }
             string datestamp = match.Groups[1].Value;

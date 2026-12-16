@@ -338,7 +338,7 @@ Run a **development build on a device or emulator**. The Unity Editor and deskto
 
 To test a fresh install on Android: `adb shell pm clear <your.package.name>`. This also creates a new user id, so the device may land in the other group.
 
-To force a route while testing (development builds and the Editor only), call `ABAssignment.SetDebugOverride(Group.Metica)` or `Group.Baseline`. It applies from the next launch and changes the route only, not the group label. The kill switch wins over it: with `"enabled": false` the route stays off on that device even with the override set (a warning says the override was ignored), and the override applies again as soon as publishing is enabled. It has no effect while the device is unassigned (no Firebase value saved yet). `SetDebugOverride(null)` clears it.
+To force a route while testing (development builds and the Editor only), call `ABAssignment.SetDebugOverride(Group.Metica)` or `Group.Baseline`. The override is saved on the device and read when the group is decided, so it applies from the next launch, or in this session if the group is not decided yet (nothing has read `Current` or called `TagPlacement` or `ReportAdsInit`). It changes the route only, not the group label. The kill switch wins over it: when the group is decided from a value with `"enabled": false`, the route stays off even with the override set (a warning says the override was ignored), and the override applies again once the group is decided from a value with `"enabled": true`. It has no effect while the device is unassigned (no Firebase value saved yet) or in client-managed mode. `SetDebugOverride(null)` clears it, with the same timing.
 
 ### Run the package tests (optional)
 

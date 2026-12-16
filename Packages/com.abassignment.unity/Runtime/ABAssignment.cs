@@ -204,8 +204,9 @@ namespace AB.Assignment {
         }
 
         /// <summary>
-        /// Development builds and the editor only: forces the route (not the group or label) from the next session.
-        /// Null clears it. Ignored in release builds.
+        /// Development builds and the editor only: forces the route (not the group or label) the next time the group is
+        /// decided: from the next launch, or in this session if the group is not decided yet. Null clears it, with the same
+        /// timing. Ignored in release builds.
         /// </summary>
         public static void SetDebugOverride(Group? group) {
             _engine.SetDebugOverride(group);
@@ -236,7 +237,9 @@ namespace AB.Assignment {
         }
 
         // Starts the session before the first scene loads: the user id exists before any game code starts an SDK, and
-        // the fetch timer runs from app start. The group is not decided here.
+        // the 10 s fetch window starts. A Unity player starts only in the foreground (Android: the player activity;
+        // iOS: the trampoline starts Unity on the first applicationDidBecomeActive), so the window starts at the first
+        // foreground, as in the Android and iOS libraries. The group is not decided here.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void StartSessionOnLoad() {
             _engine.EnsureSession();

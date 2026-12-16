@@ -51,7 +51,8 @@ namespace AB.Assignment {
         /// <summary>
         /// Loads events left over from earlier sessions. <paramref name="completeOldEvent"/> fills in the id, time and
         /// user of an event stored by 0.1.0, which kept only the name and payload. The device fields stored by 1.0.0
-        /// ("env") are ignored, so those events are sent without them.
+        /// ("env") are ignored, so those events are sent without them. An event that is unreadable or cannot be sent is
+        /// dropped with a warning, and the stored queue is written again at once without it.
         /// </summary>
         public void Load(Action<QueuedEvent> completeOldEvent) {
             _events.Clear();
@@ -70,12 +71,18 @@ namespace AB.Assignment {
                 _store.DeleteKey(StoreKey);
                 return;
             }
-            bool completed = false;
+            bool changed = false;
             foreach (object item in items) {
                 if (!(item is Dictionary<string, object> entry) ||
                     !entry.TryGetValue(NameField, out object name) || !(name is string eventName) ||
                     !entry.TryGetValue(PayloadField, out object payload) || !(payload is Dictionary<string, object> fields)) {
                     AssignmentLog.Warning("Dropped an unreadable stored event.");
+                    changed = true;
+                    continue;
+                }
+                if (!CanBeSent(fields)) {
+                    AssignmentLog.Warning("Dropped a stored event that cannot be sent: " + eventName + ".");
+                    changed = true;
                     continue;
                 }
                 var e = new QueuedEvent { Name = eventName, Payload = ToValues(fields) };
@@ -88,14 +95,14 @@ namespace AB.Assignment {
                     e.UserId = userId;
                 } else {
                     completeOldEvent(e);
-                    completed = true;
+                    changed = true;
                 }
                 if (entry.TryGetValue(AppVersionField, out object version) && version is string appVersion) {
                     e.AppVersion = appVersion;
                 }
                 _events.Add(e);
             }
-            if (completed) {
+            if (changed) {
                 Persist();
             }
         }
@@ -156,6 +163,43 @@ namespace AB.Assignment {
         private static Dictionary<string, object> RoundTrip(Dictionary<string, object> values) {
             Json.TryParse(Json.Write(values), out object copy, out _);
             return ToValues((Dictionary<string, object>)copy);
+        }
+
+        // The library stores flat payloads of numbers in the double range. A number nested in an object or array, or one
+        // outside the double range, comes from edited or damaged storage: it cannot be sent as stored, and Mono's
+        // double.Parse would throw on every session start.
+        private static bool CanBeSent(Dictionary<string, object> parsed) {
+            foreach (object value in parsed.Values) {
+                if (value is JsonNumber number) {
+                    if (number.ToLongOrDouble() == null) {
+                        return false;
+                    }
+                } else if (ContainsNumber(value)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool ContainsNumber(object value) {
+            if (value is JsonNumber) {
+                return true;
+            }
+            if (value is Dictionary<string, object> fields) {
+                foreach (object item in fields.Values) {
+                    if (ContainsNumber(item)) {
+                        return true;
+                    }
+                }
+            }
+            if (value is List<object> items) {
+                foreach (object item in items) {
+                    if (ContainsNumber(item)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private static Dictionary<string, object> ToValues(Dictionary<string, object> parsed) {
