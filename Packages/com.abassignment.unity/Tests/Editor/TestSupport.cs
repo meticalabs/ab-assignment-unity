@@ -205,6 +205,16 @@ namespace AB.Assignment.Tests {
                    ",\"enabled\":" + enabledText + "}";
         }
 
+        protected static string RampConfig(string experimentId, string percentage, string bucketingExperimentId,
+                                           bool enabled = true) {
+            string enabledText = "false";
+            if (enabled) {
+                enabledText = "true";
+            }
+            return "{\"experiment_id\":\"" + experimentId + "\",\"metica_percentage\":" + percentage +
+                   ",\"enabled\":" + enabledText + ",\"bucketing_experiment_id\":\"" + bucketingExperimentId + "\"}";
+        }
+
         protected static string ConfigA(bool enabled = true) {
             return Config(ExperimentA, "50", enabled);
         }
@@ -263,6 +273,18 @@ namespace AB.Assignment.Tests {
             for (int i = 0; i < 100000; i++) {
                 string id = "user-" + i;
                 if (Bucketing.GroupFor(Bucketing.Bucket(experimentId, id), percentageBasisPoints) == wanted) {
+                    return id;
+                }
+            }
+            throw new InvalidOperationException("no user id found");
+        }
+
+        /// <summary>First id of the form user-N with these groups at 50 % and at 90 % under ExperimentA's buckets.</summary>
+        protected static string FindRampUserId(Group at50, Group at90) {
+            for (int i = 0; i < 100000; i++) {
+                string id = "user-" + i;
+                int bucket = Bucketing.Bucket(ExperimentA, id);
+                if (Bucketing.GroupFor(bucket, 5000) == at50 && Bucketing.GroupFor(bucket, 9000) == at90) {
                     return id;
                 }
             }

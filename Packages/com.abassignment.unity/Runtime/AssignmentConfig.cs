@@ -11,6 +11,7 @@ namespace AB.Assignment {
         public const string ExperimentIdField = "experiment_id";
         public const string MeticaPercentageField = "metica_percentage";
         public const string EnabledField = "enabled";
+        public const string BucketingExperimentIdField = "bucketing_experiment_id";
 
         // <game-applovin-id>-<YYYYMMDD>-<canonical percentage>. \z, not $, so a trailing newline is rejected.
         private static readonly Regex ExperimentIdPattern = new Regex(
@@ -18,11 +19,19 @@ namespace AB.Assignment {
             RegexOptions.CultureInvariant);
 
         public string ExperimentId { get; }
+
+        /// <summary>
+        /// The experiment id that salts the bucket. It is <see cref="ExperimentId"/> unless the config names an
+        /// earlier experiment to keep its buckets across a percentage change.
+        /// </summary>
+        public string BucketingExperimentId { get; }
         public int MeticaPercentageBasisPoints { get; }
         public bool Enabled { get; }
 
-        private AssignmentConfig(string experimentId, int meticaPercentageBasisPoints, bool enabled) {
+        private AssignmentConfig(string experimentId, string bucketingExperimentId, int meticaPercentageBasisPoints,
+            bool enabled) {
             ExperimentId = experimentId;
+            BucketingExperimentId = bucketingExperimentId;
             MeticaPercentageBasisPoints = meticaPercentageBasisPoints;
             Enabled = enabled;
         }
@@ -75,7 +84,7 @@ namespace AB.Assignment {
                 return false;
             }
 
-            if (!TryParseExperimentId(experimentId, out int idPercentageBasisPoints, out error)) {
+            if (!TryParseExperimentId(ExperimentIdField, experimentId, out int idPercentageBasisPoints, out error)) {
                 return false;
             }
             if (idPercentageBasisPoints != percentageBasisPoints) {
@@ -84,25 +93,39 @@ namespace AB.Assignment {
                 return false;
             }
 
-            config = new AssignmentConfig(experimentId, percentageBasisPoints, enabled);
+            string bucketingExperimentId = experimentId;
+            if (fields.TryGetValue(BucketingExperimentIdField, out object bucketingValue)) {
+                if (!(bucketingValue is string bucketingId)) {
+                    error = BucketingExperimentIdField + " is not a string";
+                    return false;
+                }
+                if (!TryParseExperimentId(BucketingExperimentIdField, bucketingId, out _, out error)) {
+                    return false;
+                }
+                bucketingExperimentId = bucketingId;
+            }
+
+            config = new AssignmentConfig(experimentId, bucketingExperimentId, percentageBasisPoints, enabled);
             error = null;
             return true;
         }
 
         /// <summary>
         /// Checks the experiment id rules and returns the percentage segment in basis points.
+        /// <paramref name="field"/> is the config field that holds the id; the error text names it.
         /// </summary>
-        public static bool TryParseExperimentId(string experimentId, out int percentageBasisPoints, out string error) {
+        public static bool TryParseExperimentId(string field, string experimentId, out int percentageBasisPoints,
+                                                out string error) {
             percentageBasisPoints = 0;
             Match match = ExperimentIdPattern.Match(experimentId ?? "");
             if (!match.Success) {
-                error = ExperimentIdField + " \"" + experimentId +
+                error = field + " \"" + experimentId +
                         "\" does not match <game-applovin-id>-<YYYYMMDD>-<metica_percentage>";
                 return false;
             }
             string datestamp = match.Groups[1].Value;
             if (!DateTime.TryParseExact(datestamp, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) {
-                error = ExperimentIdField + " datestamp \"" + datestamp + "\" is not a real calendar date";
+                error = field + " datestamp \"" + datestamp + "\" is not a real calendar date";
                 return false;
             }
             // The pattern only lets through 0..100 with at most two decimals, so this is exact.

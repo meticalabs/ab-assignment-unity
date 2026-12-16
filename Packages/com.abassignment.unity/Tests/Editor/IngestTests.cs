@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 using NUnit.Framework;
 
 namespace AB.Assignment.Tests {
@@ -64,6 +66,42 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void BodyIgnoresTheGamesGlobalJsonSettings() {
+            var e = new QueuedEvent {
+                Name = "upliftAssignment",
+                EventId = "134e4d62-421c-437a-975d-b3b5545ddfbe",
+                EventTimeMs = 1792592101176L,
+                UserId = "u1",
+                AppVersion = "1.0.36",
+                Payload = new Dictionary<string, object> {
+                    { "custom_user_ids", "player=\u017dan" },
+                    { "metica_percentage", 50.0 }
+                }
+            };
+            const string golden =
+                "{\"events\":[{\"eventType\":\"upliftAssignment\",\"eventId\":\"134e4d62-421c-437a-975d-b3b5545ddfbe\"," +
+                "\"appId\":\"test-app-id\",\"eventTime\":1792592101176,\"userId\":\"u1\",\"platform\":\"android\"," +
+                "\"appVersion\":\"1.0.36\",\"customPayload\":{\"custom_user_ids\":\"player=\u017dan\"," +
+                "\"metica_percentage\":50.0,\"consent_status\":\"unknown\"}}]}";
+            Func<JsonSerializerSettings> before = JsonConvert.DefaultSettings;
+            try {
+                // Global settings a game may set. With JsonConvert, the naming strategy renamed eventType to event_type
+                // and EscapeNonAscii changed the bytes of non-ASCII ids.
+                JsonConvert.DefaultSettings = () => new JsonSerializerSettings {
+                    ContractResolver = new DefaultContractResolver {
+                        NamingStrategy = new SnakeCaseNamingStrategy { ProcessDictionaryKeys = true }
+                    },
+                    StringEscapeHandling = StringEscapeHandling.EscapeNonAscii,
+                    Formatting = Formatting.Indented
+                };
+                string body = MeticaIngestEventSender.BuildBody(new List<QueuedEvent> { e }, "test-app-id", Android, "unknown");
+                Assert.AreEqual(golden, body);
+            } finally {
+                JsonConvert.DefaultSettings = before;
+            }
+        }
+
+        [Test]
         public void ProductionRequestHasTheMinimalUrlAndFields() {
             string user = FindUserId(ExperimentA, 5000, Group.Metica);
             SetUserId(user);
@@ -87,6 +125,7 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(ABAssignment.UserId, (string)e["userId"], "the id the game gives the Metica SDK");
             Assert.AreEqual("metica", (string)e["customPayload"]["group"]);
             Assert.AreEqual(JTokenType.Float, e["customPayload"]["metica_percentage"].Type);
+            Assert.AreEqual(JTokenType.Integer, e["customPayload"]["bucket"].Type);
             Assert.AreEqual("unknown", (string)e["customPayload"]["consent_status"]);
         }
 

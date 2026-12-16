@@ -28,6 +28,10 @@ namespace AB.Assignment {
         /// <summary>The experiment in effect this session. Empty when unassigned, or when client-managed without one.</summary>
         public string ExperimentId { get; }
 
+        /// <summary>The id that salts <see cref="Bucket"/>: the config's bucketing_experiment_id, else
+        /// <see cref="ExperimentId"/>. Empty when unassigned or client-managed.</summary>
+        internal string BucketingExperimentId { get; }
+
         /// <summary>metica_percentage of the config in effect, in basis points (0..10000). 0 when unassigned or
         /// client-managed.</summary>
         public int MeticaPercentageBasisPoints { get; }
@@ -57,13 +61,14 @@ namespace AB.Assignment {
         internal string Error { get; }
 
         internal AssignmentResult(Group group, bool runMetica, bool enabled, string experimentId,
-            int meticaPercentageBasisPoints, int bucket, string userId, string sessionId, string configSource,
-            bool isNewAssignment, string error) {
+            string bucketingExperimentId, int meticaPercentageBasisPoints, int bucket, string userId, string sessionId,
+            string configSource, bool isNewAssignment, string error) {
             Group = group;
             Label = Labels.For(group);
             RunMetica = runMetica;
             Enabled = enabled;
             ExperimentId = experimentId;
+            BucketingExperimentId = bucketingExperimentId;
             MeticaPercentageBasisPoints = meticaPercentageBasisPoints;
             Bucket = bucket;
             UserId = userId;
@@ -78,7 +83,8 @@ namespace AB.Assignment {
             if (string.IsNullOrEmpty(error)) {
                 error = "unknown error";
             }
-            return new AssignmentResult(Group.Unassigned, false, false, "", 0, -1, userId, sessionId, source, false, error);
+            return new AssignmentResult(Group.Unassigned, false, false, "", "", 0, -1, userId, sessionId, source, false,
+                error);
         }
     }
 }

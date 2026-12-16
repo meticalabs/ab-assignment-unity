@@ -106,8 +106,9 @@ If `--credentials` is given, `GOOGLE_APPLICATION_CREDENTIALS` is ignored.
 
 | Field | Meaning |
 |---|---|
-| `experiment_id` | `<studio>_<game>-<YYYYMMDD>-<pct>`. Also the hash salt that puts each device in a group, so a new id assigns every device again. The date is a label (use the day you publish), not a schedule. |
+| `experiment_id` | `<studio>_<game>-<YYYYMMDD>-<pct>`. Also the hash salt that puts each device in a group, unless `bucketing_experiment_id` is set: a new id without that field assigns every device again. The date is a label (use the day you publish), not a schedule. |
 | `metica_percentage` | Share of devices in the Metica group, 0 to 100, at most two decimals. Must equal the `<pct>` segment of `experiment_id`. A new percentage therefore needs a new id. |
+| `bucketing_experiment_id` | Optional. The hash salt instead of `experiment_id`: the id of the experiment whose buckets this one keeps. `set --ramp` writes it. `set`, `enable` and `disable` under the same `experiment_id` keep it. |
 | `enabled` | Kill switch. `false`: no device routes ads to Metica. Groups and labels do not change. Can change under the same id. |
 
 Rules the tool checks, the same as the game:
@@ -115,10 +116,11 @@ Rules the tool checks, the same as the game:
 - `experiment_id` matches `^[a-z0-9._]{1,64}-[0-9]{8}-(100|[1-9]?[0-9](\.[0-9]?[1-9])?)$` (where `$` is the end of the string; a trailing newline is rejected), and the date is a real calendar date.
 - The `<pct>` segment is in canonical form: `50`, `12.5`, `0.05`, `100`; not `050`, `50.0`, `12.50`.
 - The `<pct>` segment equals `metica_percentage` (compared in basis points).
-- All three fields are present with the right types (string, number, boolean). Extra fields are allowed.
+- The three required fields are present with the right types (string, number, boolean). Extra fields are allowed.
+- The optional `bucketing_experiment_id`, when present, is a string that follows the `experiment_id` rules above, except that its `<pct>` segment is not compared with `metica_percentage`.
 - The JSON is strict: no duplicate keys, no `NaN`, no trailing text, at most 64 levels of nesting.
 
-A value that breaks a rule is ignored by every device, which then reports `fetch_status = invalid` and keeps using its last valid cached value (same experiment id, group and `enabled`). The tool refuses to publish such a value.
+A value that breaks a rule is ignored by the device, which then reports `fetch_status = invalid` and keeps using its last valid cached value (same experiment id, group and `enabled`). The tool refuses to publish such a value. One exception: a malformed `bucketing_experiment_id` is rejected only by builds that read the field (Unity library 2.4.0 or later, Android or iOS library 1.0.0 or later); builds on Unity library 2.3.0 or earlier ignore the field and accept the value.
 
 How the game reads it: the game reads the parameter as a string (`ConfigValue.StringValue`) and parses the JSON itself. Firebase's data type does not change what the device receives; the tool sets it to JSON so the console checks the JSON on edits.
 
@@ -135,6 +137,7 @@ How the game reads it: the game reads the parameter as a string (`ConfigValue.St
 | `--experiment-id` | set, enable, disable | For `set`: full id instead of `--studio`/`--game`/`--date`. For `enable` and `disable`: publish a valid value with `enabled` on or off for this id, with `metica_percentage` taken from it. Only needed when the published value is missing or invalid, and must then be the last valid `experiment_id` unless `--new-experiment` is given. |
 | `--enabled` / `--disabled` | set | Value of `enabled`. Default `--enabled`. |
 | `--new-experiment` | set, enable, disable | Allow an `experiment_id` other than the one devices use (the published one, or the last valid one when the published value is missing or invalid). Assigns every device again. |
+| `--ramp` | set | Allow a new `experiment_id` and set `bucketing_experiment_id` to the one the published value uses (its own `bucketing_experiment_id`, else its `experiment_id`), so each device keeps its bucket. A higher percentage only moves Baseline devices to Metica. Needs a valid published value, and on the device the Unity library 2.4.0 or later or the Android or iOS library 1.0.0 or later; builds on Unity library 2.3.0 or earlier assign every device again. Refused when the new `experiment_id` is for another game (another text before the first `-`) or has the same percentage as the published one; use `enable` or `disable` to keep the percentage. Not with `--new-experiment`. |
 | `--condition` | set, enable, disable | Change the value for this condition instead of the default value. The condition must already exist in the template, and the parameter must already have a default value. The repository README recommends no conditions on this parameter; use this only for something like a QA-device condition. |
 | `--dry-run` | set, enable, disable | Print the diff and stop |
 | `--yes` | set, enable, disable | Publish without asking. Required when there is no terminal (CI). |
@@ -188,6 +191,7 @@ node ab_assignment.mjs enable --project <project-id>
 ```
 
 `set` builds the experiment id from `--studio`, `--game`, `--percentage` and `--date`, and `--date` defaults to today. Re-running the command that started the experiment on a later day therefore builds a new id. `set` refuses to publish an `experiment_id` other than the one devices use and tells you to use `enable` instead; pass `--new-experiment` when you really want a new id, because every device is hashed again and can change group.
+Pass `--ramp` instead to change the percentage under a new id and keep each device's bucket.
 
 Devices keep their last valid cached value when the published one is missing or invalid, so in that case "the one devices use" is the last valid `experiment_id` in the Remote Config version history. The tool looks it up (`remoteConfig:listVersions`, then each version newest first), which can take a moment on a project with a long history.
 
