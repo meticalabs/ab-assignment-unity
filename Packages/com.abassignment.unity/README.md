@@ -50,7 +50,7 @@ Firebase Remote Config mapping (the game owns this; the package has no Firebase 
 - The user id is a GUID (`N` format) generated on first run and persisted in PlayerPrefs. It is lost on reinstall.
 - `ReportCustomId(customId, source = null)` sends an `upliftCustomIdMapping` event that maps a game id to the generated id, at any time; see [Custom id mapping](#custom-id-mapping). `AddCustomUserId(source, id)` (older, unchanged) stores game ids and adds them to `upliftAssignment`. Neither changes the group or the generated id.
 - `SetAssignmentMode(AssignmentMode.ClientManaged)` lets the game decide the group itself; see [Client-managed mode](#client-managed-mode).
-- `SetDebugOverride(Group?)` (editor and development builds only) forces the route from the next session. The group and the label stay as assigned. The kill switch wins: with `"enabled": false` the route stays off even with an override set, and a warning says the override was ignored.
+- `SetDebugOverride(Group?)` (editor and development builds only) forces the route the next time the group is decided: from the next launch, or in this session if the group is not decided yet. The group and the label stay as assigned. The kill switch wins: with `"enabled": false` the route stays off even with an override set, and a warning says the override was ignored.
 
 ## Placement tags
 
