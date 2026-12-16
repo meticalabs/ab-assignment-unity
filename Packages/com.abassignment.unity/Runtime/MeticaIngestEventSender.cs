@@ -235,8 +235,8 @@ namespace AB.Assignment {
                 item["customPayload"] = payload;
                 events.Add(item);
             }
-            // JsonSerializer.Create ignores JsonConvert.DefaultSettings, so a game's global settings (a naming strategy
-            // that renames dictionary keys, EscapeNonAscii, indenting) cannot change the body.
+            // JsonSerializer.Create ignores JsonConvert.DefaultSettings, so a game's global settings (for example a
+            // naming strategy that renames dictionary keys, or EscapeNonAscii) cannot change the body.
             JsonSerializer serializer = JsonSerializer.Create(new JsonSerializerSettings { Formatting = Formatting.None });
             var writer = new StringWriter(CultureInfo.InvariantCulture);
             using (var jsonWriter = new JsonTextWriter(writer)) {
