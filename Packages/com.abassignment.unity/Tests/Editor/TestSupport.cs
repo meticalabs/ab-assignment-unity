@@ -205,9 +205,14 @@ namespace AB.Assignment.Tests {
                    ",\"enabled\":" + enabledText + "}";
         }
 
-        protected static string RampConfig(string experimentId, string percentage, string bucketingExperimentId) {
+        protected static string RampConfig(string experimentId, string percentage, string bucketingExperimentId,
+                                           bool enabled = true) {
+            string enabledText = "false";
+            if (enabled) {
+                enabledText = "true";
+            }
             return "{\"experiment_id\":\"" + experimentId + "\",\"metica_percentage\":" + percentage +
-                   ",\"enabled\":true,\"bucketing_experiment_id\":\"" + bucketingExperimentId + "\"}";
+                   ",\"enabled\":" + enabledText + ",\"bucketing_experiment_id\":\"" + bucketingExperimentId + "\"}";
         }
 
         protected static string ConfigA(bool enabled = true) {

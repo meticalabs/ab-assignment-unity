@@ -242,6 +242,54 @@ namespace AB.Assignment.Tests {
         }
 
         [Test]
+        public void RampWithTheKillSwitchKeepsTheBucketAndGroupButRoutesNoDevice() {
+            string user = FindRampUserId(Group.Baseline, Group.Metica);
+            SetUserId(user);
+            AssignmentResult a = StartSession(ConfigA());
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success,
+                RampConfig(ExperimentB, "90", ExperimentA, enabled: false), null);
+
+            AssignmentResult disabled = StartSession();
+            Assert.AreEqual(Group.Metica, disabled.Group, "the ramp moved the device");
+            Assert.AreEqual(a.Bucket, disabled.Bucket);
+            Assert.IsFalse(disabled.Enabled);
+            Assert.IsFalse(disabled.RunMetica, "the kill switch routes no device to Metica");
+            SentEvent disabledEvent = Assignments()[Assignments().Count - 1];
+            Assert.AreEqual("metica", disabledEvent.Payload["group"]);
+            Assert.AreEqual(false, disabledEvent.Payload["metica_route"]);
+            Assert.AreEqual(ExperimentA, disabledEvent.Payload["bucketing_experiment_id"]);
+            Assert.AreEqual((long)a.Bucket, disabledEvent.Payload["bucket"]);
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success, RampConfig(ExperimentB, "90", ExperimentA), null);
+
+            AssignmentResult enabled = StartSession();
+            Assert.AreEqual(Group.Metica, enabled.Group);
+            Assert.AreEqual(a.Bucket, enabled.Bucket);
+            Assert.IsTrue(enabled.RunMetica);
+        }
+
+        [TestCase(Group.Baseline, Group.Metica, "metica", Group.Baseline, false)]
+        [TestCase(Group.Baseline, Group.Baseline, "baseline", Group.Metica, true)]
+        public void RampWithTheDebugOverrideKeepsTheRampedGroupAndChangesOnlyTheRoute(Group before, Group after,
+                                                                                    string label, Group forced,
+                                                                                    bool runMetica) {
+            string user = FindRampUserId(before, after);
+            SetUserId(user);
+            AssignmentResult a = StartSession(ConfigA());
+            ABAssignment.SetDebugOverride(forced);
+            ABAssignment.ReportRemoteConfig(RemoteConfigStatus.Success, RampConfig(ExperimentB, "90", ExperimentA), null);
+
+            AssignmentResult b = StartSession();
+            Assert.AreEqual(after, b.Group, "the group comes from the kept bucket");
+            Assert.AreEqual(a.Bucket, b.Bucket);
+            Assert.AreEqual(runMetica, b.RunMetica, "the override decides the route");
+            SentEvent assignment = Assignments()[Assignments().Count - 1];
+            Assert.AreEqual(label, b.Label);
+            Assert.AreEqual(label, assignment.Payload["group"]);
+            Assert.AreEqual(runMetica, assignment.Payload["metica_route"]);
+            Assert.AreEqual(ExperimentA, assignment.Payload["bucketing_experiment_id"]);
+        }
+
+        [Test]
         public void RampNeverMovesAMeticaDeviceToBaseline() {
             for (int i = 0; i < 10000; i++) {
                 int bucket = Bucketing.Bucket(ExperimentA, "user-" + i);
