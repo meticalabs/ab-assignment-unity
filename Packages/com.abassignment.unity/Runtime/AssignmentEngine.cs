@@ -141,7 +141,8 @@ namespace AB.Assignment {
             try {
                 _queue.Load(CompleteOldEvent);
             } catch (Exception e) {
-                AssignmentLog.Error("Loading the stored event queue failed: " + e);
+                AssignmentLog.Error("Loading the stored event queue failed; it is kept for the next session, and " +
+                                    "this session's events are sent but not stored: " + e);
             }
             try {
                 AssignmentDriver.Create();
@@ -185,9 +186,10 @@ namespace AB.Assignment {
             }
             _current = result;
             _lastSeenUtcDate = _clock.UtcNow.Date;
+            // No user id in log lines, in any build: device logs can end up in bug reports and crash tools.
             AssignmentLog.Info("Group " + result.Label + ", route " + RouteText(result.RunMetica) +
                                ", experiment \"" + result.ExperimentId + "\", source \"" + result.ConfigSource +
-                               "\", bucket " + result.Bucket + ", user " + result.UserId);
+                               "\", bucket " + result.Bucket);
             if (!_sender.IsConfigured) {
                 AssignmentLog.Warning("ABAssignment.Initialize has not been called yet; events are queued until it is.");
             }
@@ -353,8 +355,7 @@ namespace AB.Assignment {
                     return;
                 }
                 _providerUserId = providerUserId;
-                AssignmentLog.Info("Provider user id " + providerUserId + " reported; sending " + AssignmentEvent +
-                                   " with it.");
+                AssignmentLog.Info("Provider user id reported; sending " + AssignmentEvent + " with it.");
                 EmitAssignment();
                 return;
             }
@@ -362,12 +363,11 @@ namespace AB.Assignment {
             _current = new AssignmentResult(group, group == Group.Metica, true, experiment, "", 0, -1, _userId,
                 _sessionId, AssignmentResult.SourceClientManaged, false, null);
             _lastSeenUtcDate = _clock.UtcNow.Date;
-            string providerText = "not known yet";
-            if (providerUserId != null) {
-                providerText = providerUserId;
+            string message = "Client-managed group " + _current.Label + ", experiment \"" + experiment + "\"";
+            if (providerUserId == null) {
+                message += ", provider user id not known yet";
             }
-            AssignmentLog.Info("Client-managed group " + _current.Label + ", experiment \"" + experiment +
-                               "\", provider user " + providerText + ", user " + _userId);
+            AssignmentLog.Info(message);
             if (!_sender.IsConfigured) {
                 AssignmentLog.Warning("ABAssignment.Initialize has not been called yet; events are queued until it is.");
             }
@@ -390,13 +390,21 @@ namespace AB.Assignment {
                     if (string.IsNullOrEmpty(valueOrNull)) {
                         fetchStatus = "missing";
                     } else if (AssignmentConfig.TryParse(valueOrNull, out AssignmentConfig config, out string invalidReason)) {
-                        CacheConfig(valueOrNull);
+                        // A failed save must not stop the value from deciding this session, so a kill switch
+                        // received before the group is needed still applies.
+                        bool cached = true;
+                        try {
+                            CacheConfig(valueOrNull);
+                        } catch (Exception e) {
+                            cached = false;
+                            AssignmentLog.Error("Saving the remote config failed; it is not cached for later sessions: " + e);
+                        }
                         fetchStatus = "success";
                         if (_current == null) {
                             _remoteThisSession = config;
                             AssignmentLog.Info("Remote config \"" + config.ExperimentId +
                                                "\" received before the group was needed; it applies to this session.");
-                        } else {
+                        } else if (cached) {
                             AssignmentLog.Info("Cached remote config \"" + config.ExperimentId +
                                                "\"; the group is already decided, so it applies from the next session.");
                         }
@@ -733,16 +741,29 @@ namespace AB.Assignment {
             return ids;
         }
 
-        /// <summary>source=id pairs, URL-encoded, sorted by source, comma separated. Empty when none.</summary>
-        internal static string EncodeCustomIds(Dictionary<string, string> ids) {
+        /// <summary>
+        /// source=id pairs, URL-encoded, sorted by source, comma separated. Empty when none. At most 200 characters
+        /// (the payload string limit): a pair that does not fit is left out whole and its source is added to
+        /// <paramref name="omittedSources"/>, so no id is ever cut.
+        /// </summary>
+        internal static string EncodeCustomIds(Dictionary<string, string> ids, List<string> omittedSources) {
             var sources = new List<string>(ids.Keys);
             sources.Sort(StringComparer.Ordinal);
             var sb = new StringBuilder();
             foreach (string source in sources) {
+                string pair = Uri.EscapeDataString(source) + "=" + Uri.EscapeDataString(ids[source]);
+                int length = pair.Length;
+                if (sb.Length > 0) {
+                    length++;
+                }
+                if (sb.Length + length > EventValidation.MaxStringLength) {
+                    omittedSources.Add(source);
+                    continue;
+                }
                 if (sb.Length > 0) {
                     sb.Append(',');
                 }
-                sb.Append(Uri.EscapeDataString(source)).Append('=').Append(Uri.EscapeDataString(ids[source]));
+                sb.Append(pair);
             }
             return sb.ToString();
         }
@@ -784,7 +805,13 @@ namespace AB.Assignment {
             payload["config_source"] = r.ConfigSource;
             payload["session_id"] = r.SessionId;
             payload["activity_date_utc"] = date;
-            string customIds = EncodeCustomIds(LoadCustomIds());
+            var omittedSources = new List<string>();
+            string customIds = EncodeCustomIds(LoadCustomIds(), omittedSources);
+            // One line per source, with the same text as the Android and iOS libraries.
+            foreach (string source in omittedSources) {
+                AssignmentLog.Error("Custom user id \"" + source + "\" was left out of custom_user_ids: it does not fit in " +
+                                    EventValidation.MaxStringLength + " characters with the other ids.");
+            }
             if (customIds.Length > 0) {
                 payload["custom_user_ids"] = customIds;
             }

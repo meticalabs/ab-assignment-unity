@@ -320,7 +320,7 @@ The package saves the answer on the device and sends it with every event as `con
 
 ## 4. Check that it works
 
-Run a **development build on a device or emulator**. The Unity Editor and desktop platforms log the events but do not send them. Every package log line starts with `[ABAssignment]`; on Android: `adb logcat -s Unity | grep ABAssignment`.
+Run a **development build on a device or emulator**. The Unity Editor and desktop platforms log the event names but do not send them. Every package log line starts with `[ABAssignment]`; on Android: `adb logcat -s Unity | grep ABAssignment`.
 
 | Check | What you should see |
 |---|---|
@@ -334,7 +334,7 @@ Run a **development build on a device or emulator**. The Unity Editor and deskto
 | `Initialize` missing | `ABAssignment.Initialize has not been called yet; events are queued until it is.` |
 | Ads shown | The placement in your ad logs starts with `metica|` or `baseline|` |
 | Ad revenue has a user id | In AppLovin's user-level revenue report, rows of both groups have a User ID |
-| Client-managed group reported ([client-managed assignment](#client-managed-assignment)) | `Client-managed group metica, experiment "", provider user <your id or "not known yet">, user <ABAssignment.UserId>` |
+| Client-managed group reported ([client-managed assignment](#client-managed-assignment)) | `Client-managed group metica, experiment ""` (with `, provider user id not known yet` when you passed no provider id) |
 
 To test a fresh install on Android: `adb shell pm clear <your.package.name>`. This also creates a new user id, so the device may land in the other group.
 
@@ -423,7 +423,7 @@ ABAssignment.ReportCustomId(yourPlayerId, "login");   // the label is optional
 It sends one `upliftCustomIdMapping` event that pairs your id with `ABAssignment.UserId`.
 Call it at any time, before or after `Initialize` and after ads have started.
 It never changes the group or `ABAssignment.UserId`.
-Call it on every launch: the package does not store the id and sends it once per session.
+Call it on every launch: the package sends the id once per session and keeps it only in the queued event until Metica receives it.
 The id, and the label if you give one, must not be blank and must be at most 200 characters; otherwise the call is ignored with an error log.
 Pass an opaque or hashed id, not an email address or phone number.
 Rules and payload: [package reference](Packages/com.abassignment.unity/README.md#custom-id-mapping).
