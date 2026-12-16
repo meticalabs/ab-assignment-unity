@@ -1198,9 +1198,9 @@ export async function publish(client, name, condition, makeValue, dryRun, yes) {
         } else {
             console.log("Note: experiment_id changes. Devices keep their bucket from " + bucketingExperimentId +
                 "; only devices between the old and the new share change group.");
-            console.log("Warning: only builds with the Unity library 2.4.0 or later keep their bucket. Builds on an " +
-                "older Unity library, and builds on the Android and iOS libraries, assign every device again under " +
-                "the new id.");
+            console.log("Warning: only builds with the Unity library 2.4.0 or later, or the Android or iOS library " +
+                "0.1.0 or later, keep their bucket. Builds on Unity library 2.3.0 or earlier assign every device " +
+                "again under the new id.");
         }
     }
     if (condition === null && parameter !== null && parameter.conditionalValues &&
@@ -1343,7 +1343,8 @@ options for set:
   --disabled           kill switch on
   --new-experiment     allow a new experiment_id (assigns every device again)
   --ramp               allow a new experiment_id that keeps each device's bucket, so a higher percentage
-                       only moves Baseline devices to Metica (library 2.4.0 or later on the device)
+                       only moves Baseline devices to Metica (Unity library 2.4.0 or later, or Android or
+                       iOS library 0.1.0 or later, on the device)
 
 See README.md.`;
 

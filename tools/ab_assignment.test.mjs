@@ -670,7 +670,9 @@ test("ramp keeps the buckets of the published experiment", async () => {
     assert.equal(publishedValue(client), '{"experiment_id":"acme_blockpuzzle-20261101-90","metica_percentage":90,' +
         '"enabled":true,"bucketing_experiment_id":"acme_blockpuzzle-20261016-50"}');
     assert.ok(out.includes("Devices keep their bucket from acme_blockpuzzle-20261016-50"));
-    assert.ok(out.includes("Warning: only builds with the Unity library 2.4.0 or later keep their bucket."));
+    assert.ok(out.includes("Warning: only builds with the Unity library 2.4.0 or later, or the Android or iOS " +
+        "library 0.1.0 or later, keep their bucket. Builds on Unity library 2.3.0 or earlier assign every device " +
+        "again under the new id."));
     assert.ok(!out.includes("Every device is assigned again"));
 });
 
