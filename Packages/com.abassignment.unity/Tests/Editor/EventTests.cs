@@ -349,6 +349,25 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(ExperimentB, StartSession().ExperimentId, "a late valid value is still cached");
         }
 
+        // The fetch window starts at the first foreground, which is session start in a Unity player. A later pause and
+        // resume does not start it again. Android and iOS: same rule and test.
+        [Test]
+        public void PauseAndResumeDoNotRestartTheFetchWindow() {
+            NewProcess();
+            Assert.IsNotNull(ABAssignment.UserId);
+            Clock.Advance(TimeSpan.FromMilliseconds(5000));
+            ABAssignment.OnApplicationPaused();
+            ABAssignment.OnApplicationResumed();
+            Clock.Advance(TimeSpan.FromMilliseconds(4999));
+            ABAssignment.Tick();
+            Assert.AreEqual(0, ConfigFetches().Count);
+            Clock.Advance(TimeSpan.FromMilliseconds(1));
+            ABAssignment.Tick();
+            Assert.AreEqual(1, ConfigFetches().Count);
+            Assert.AreEqual("timeout", ConfigFetches()[0].Payload["fetch_status"]);
+            Assert.AreEqual(10000L, ConfigFetches()[0].Payload["fetch_latency_ms"]);
+        }
+
         [Test]
         public void SecondFetchResultWithoutTimeoutSendsNoSecondEvent() {
             StartSessionCached(ConfigA());

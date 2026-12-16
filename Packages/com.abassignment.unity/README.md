@@ -29,7 +29,7 @@ if (a.RunMetica) { /* start Metica ads */ } else { /* start the game's own ad co
 
 This is automatic mode. In [client-managed mode](#client-managed-mode) the game calls `SetAssignmentMode` and `ReportClientAssignment` instead of `ReportRemoteConfig`.
 
-`Initialize` is the only setup call, and the build ships no config file. The session (user id, event queue, fetch timer) starts before the first scene loads; the group is decided the first time the game needs it (reading `Current`, `TagPlacement` or `ReportAdsInit`). A hidden `ABAssignment` object then checks the deadlines and the UTC day every frame and on resume, and sends queued events to Metica.
+`Initialize` is the only setup call, and the build ships no config file. The session (user id, event queue, the 10 s fetch window) starts before the first scene loads, which in a player is always in the foreground (the Android and iOS libraries also start the window at the first foreground); the group is decided the first time the game needs it (reading `Current`, `TagPlacement` or `ReportAdsInit`). A hidden `ABAssignment` object then checks the deadlines and the UTC day every frame and on resume, and sends queued events to Metica.
 
 Firebase Remote Config mapping (the game owns this; the package has no Firebase dependency):
 

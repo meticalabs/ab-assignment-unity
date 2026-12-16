@@ -236,7 +236,9 @@ namespace AB.Assignment {
         }
 
         // Starts the session before the first scene loads: the user id exists before any game code starts an SDK, and
-        // the fetch timer runs from app start. The group is not decided here.
+        // the 10 s fetch window starts. A Unity player starts only in the foreground (Android: the player activity;
+        // iOS: the trampoline starts Unity on the first applicationDidBecomeActive), so the window starts at the first
+        // foreground, as in the Android and iOS libraries. The group is not decided here.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void StartSessionOnLoad() {
             _engine.EnsureSession();
