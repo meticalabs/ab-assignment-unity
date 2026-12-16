@@ -136,6 +136,17 @@ namespace AB.Assignment.Tests {
             Assert.AreEqual(50.0, value);
         }
 
+        // Mono's int.TryParse accepted "41" followed by NUL characters as the hex digits of a \u escape.
+        [TestCase("\"\\u41\0\0\"", "invalid \\u escape at position 3")]
+        [TestCase("\"\\u 041\"", "invalid \\u escape at position 3")]
+        [TestCase("\"\\u+041\"", "invalid \\u escape at position 3")]
+        public void UnicodeEscapeNeedsFourHexDigits(string text, string expected) {
+            Assert.IsFalse(Json.TryParse(text, out _, out string error));
+            Assert.AreEqual(expected, error);
+            Assert.IsTrue(Json.TryParse("\"\\u0041\\u00e9\"", out object parsed, out error), error);
+            Assert.AreEqual("A\u00e9", parsed);
+        }
+
         [Test]
         public void JsonRoundTripKeepsEscapes() {
             string text = Json.Write(new System.Collections.Generic.Dictionary<string, object> {

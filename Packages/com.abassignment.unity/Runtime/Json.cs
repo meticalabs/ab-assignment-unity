@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace AB.Assignment {
@@ -320,9 +321,11 @@ namespace AB.Assignment {
                                 throw Fail("truncated \\u escape");
                             }
                             string hex = _s.Substring(_i, 4);
-                            if (!int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int code)) {
+                            // Checked per character: Mono's int.TryParse accepts trailing NUL characters ("41\0\0").
+                            if (!hex.All(IsHexDigit)) {
                                 throw Fail("invalid \\u escape");
                             }
+                            int code = int.Parse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
                             sb.Append((char)code);
                             _i += 4;
                             break;
@@ -373,6 +376,10 @@ namespace AB.Assignment {
 
             private static bool IsDigit(char c) {
                 return c >= '0' && c <= '9';
+            }
+
+            private static bool IsHexDigit(char c) {
+                return IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
             }
 
             private void ExpectLiteral(string literal) {
